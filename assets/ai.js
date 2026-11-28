@@ -991,6 +991,7 @@ function mountAI(getContext, pageTitle, opts){
         <button class="btn soft" onclick="printPage()">打印存为PDF</button>
       </div>
       <div class="ai-tip" id="aiReparseTip" style="display:none;margin-top:4px">点“重新解析”会清空历史对话并按新盘面重新生成。如有需要请先点击“导出AI对话”。</div>
+      <div class="ai-tip" id="aiExportTip" style="display:none;margin-top:4px"></div>
       <div id="aiOutWrap"></div>
     </div>
   </details>`;
@@ -1418,7 +1419,16 @@ function sendAiFollow(){
 /* 导出对话为文本文件：注明每条消息由哪些模型参与、生成 */
 function exportAiChat(){
   const hist = window.__aiHistory || [];
-  if (!hist.length){ alert('暂无对话记录'); return; }
+  if (!hist.length){
+    const tip = document.getElementById('aiExportTip');
+    if (tip){
+      tip.textContent = '暂无对话记录，先点 AI 解析生成对话后再导出。';
+      tip.style.display = 'block';
+      clearTimeout(tip.__t);
+      tip.__t = setTimeout(function(){ tip.style.display = 'none'; }, 6000);
+    }
+    return;
+  }
   const title = window.__aiTitle || '命理';
   const allModels = aiModels();
   function modelNames(arr){
