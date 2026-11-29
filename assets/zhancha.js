@@ -12,6 +12,7 @@
   var SIGNS = D.signs || [];
   var HIST_KEY = 'zcHistory';
   var RESULTS = { 1: null, 2: null, 3: null };
+  var ROLLING = false;
   var MODE_NAMES = ['', '第一轮相', '第二轮相', '第三轮相'];
   var CN = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八', '十九'];
 
@@ -135,12 +136,12 @@
     }).join('');
     var sign = r.total > 0 ? signOf(r.total) : null;
     var grp = groupOf(sign);
+    var q = (r && r.q != null) ? r.q : val('zcQuestion');
     var body = '';
     if (sign) {
       body = '<div class="zc-sign"><span class="zc-sign-no">第 ' + sign.n + ' 相</span>'
         + '<span class="zc-sign-t">' + esc(sign.t) + '</span>'
         + '<span class="zc-sign-g">' + esc(grp ? grp.name : '') + '</span></div>'
-        + '<p class="zc-quote">经说：' + esc(sign.t) + '。</p>'
         + (grp ? '<p class="zc-read">归类读法：' + esc(grp.note) + '</p>' : '');
     } else {
       body = '<p class="zc-null">三掷皆无所现。经称此人则名已得无所得也，不作轮相解。</p>';
@@ -148,11 +149,12 @@
     return '<div class="zc-result zc-result-six">'
       + '<h3 class="rel-title">第三轮相：六轮三掷占三世果报</h3>'
       + askLine(r)
+      + (q ? '' : '<p class="zc-ask">未填所观主念，此轮合数无对照之事；占察以所观主念为本，宜补填后重掷。</p>')
       + '<div class="tbl-hs"><table class="zc-tbl zc-throws"><thead><tr><th>掷次</th><th>六轮朝上数</th><th>合计</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
       + '<p class="zc-total">三掷合数：' + r.total + '</p>'
       + body
       + '<p class="zc-advice">读法：先看合数与所观主念是否相当，再看轮相与归类；数与意不相当者名虚谬，宜更至心再占。</p>'
-      + '<p class="sub-note">经称若其所掷所合之数，与心所观主念之事不相当者，谓不至心，名为虚谬；占者宜更至心再占，不以一次为准。</p>'
+      + '<p class="sub-note">经称若其所掷所合之数，与心所观主念之事不相当者，谓不至心，名为虚谬。</p>'
       + '</div>';
   }
 
@@ -217,7 +219,7 @@
   function saveHist(r) {
     try {
       var snap = { 1: RESULTS[1], 2: RESULTS[2], 3: RESULTS[3] };
-      xjHist.push(HIST_KEY, { t: new Date().toLocaleString(), r: r, all: snap, q: r.q || val('zcQuestion') }, function (h) {
+      xjHist.push(HIST_KEY, { t: xjHist.time(), r: r, all: snap, q: r.q || val('zcQuestion') }, function (h) {
         return JSON.stringify(h.r) === JSON.stringify(r) && h.q === (r.q || val('zcQuestion'));
       });
     } catch (e) { /* 历史件未就绪即不记 */ }
@@ -225,7 +227,7 @@
   var HIST_CFG = {
     mask: 'zcHistMask', list: 'zcHistList', key: HIST_KEY, title: '占察记录（最多9条）',
     restoreFn: 'zcRestoreHist', delFn: 'zcDelHist',
-    row: function (h) { return { t: h.t || '', main: titleOf(h.r) }; }
+    row: function (h) { return { t: h.t || '', main: titleOf(h.r), sub: h.q || '' }; }
   };
   function openHist() { try { xjHist.open(HIST_CFG); } catch (e) { } }
   function closeHist() { try { xjHist.close(); } catch (e) { } }
@@ -264,6 +266,10 @@
   }
 
   function throwRite() {
+    if (ROLLING) return;
+    ROLLING = true;
+    var btn = $('zcThrowBtn');
+    if (btn) btn.disabled = true;
     var m = modeNow();
     var r = m === '2' ? throwFour() : (m === '3' ? throwSix() : throwTen());
     r.q = val('zcQuestion');
@@ -273,6 +279,8 @@
       if (r.m === 2 && !r.body) r.body = '身';
       show(r);
       saveHist(r);
+      ROLLING = false;
+      if (btn) btn.disabled = false;
     }, 600);
   }
 
