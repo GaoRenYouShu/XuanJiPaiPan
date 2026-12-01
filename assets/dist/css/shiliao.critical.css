@@ -695,7 +695,7 @@ body{--footer-ink:#854a25;--font:'Noto Sans Symbols 2','Noto Sans Symbols','Noto
 
 .page-shiliao .sl-tbl.wide{min-width:600px}
 
-body .page-shiliao .tbl-hs table.sl-wrap{width:100%;max-width:100%;table-layout:fixed}
+body .page-shiliao .tbl-hs table.sl-wrap{width:max-content;max-width:none;min-width:100%;table-layout:auto}
 
 body .page-shiliao .tbl-hs table.sl-wrap th:nth-child(1),body .page-shiliao .tbl-hs table.sl-wrap td:nth-child(1){width:84px;white-space:nowrap}
 

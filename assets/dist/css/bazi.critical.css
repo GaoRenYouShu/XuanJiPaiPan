@@ -752,6 +752,8 @@ body:where(.bz-root):not(.mode-date):not(.mode-lunar) #birthGroup{display:none}
 
 .page-bazi #mod-yiti table.stab:not(.stab-a2){table-layout:auto !important}
 
+.page-bazi #mod-yiti .tbl-hs table.stab-a2{table-layout:auto !important;width:max-content !important;max-width:none !important;min-width:100% !important}
+
 .page-bazi #mod-yiti table.stab:not(.stab-a2):not(.stab-cy):not(.stab-ssd) td:not(:last-child),.page-bazi #mod-yiti table.stab:not(.stab-a2):not(.stab-cy):not(.stab-ssd) th:not(:last-child){box-sizing:content-box !important;white-space:nowrap !important;word-break:normal !important;overflow-wrap:break-word !important}
 
 .page-bazi #mod-yiti table.stab-ssd td:first-child,.page-bazi #mod-yiti table.stab-ssd th:first-child{white-space:normal !important;word-break:break-all !important;overflow-wrap:anywhere !important;box-sizing:border-box !important;width:calc(4.2em + 10px) !important;min-width:calc(4.2em + 10px) !important;max-width:calc(4.2em + 10px) !important}
@@ -761,6 +763,8 @@ body:where(.bz-root):not(.mode-date):not(.mode-lunar) #birthGroup{display:none}
 .page-bazi #mod-yiti table.stab:not(.stab-a2) td:last-child,.page-bazi #mod-yiti table.stab:not(.stab-a2) th:last-child{width:auto !important;word-break:normal !important;overflow-wrap:break-word !important}
 
 .page-bazi table.stab td.nowrap{width:auto;white-space:normal}
+
+.rel.zheng,.rel.long{white-space:normal;word-break:break-word;overflow-wrap:anywhere;flex:1 1 100%;max-width:100%;text-align:left}
 }
 
 .wrap.page-bazi{max-width:1080px;margin:0 auto;padding:0 var(--sp-2)}

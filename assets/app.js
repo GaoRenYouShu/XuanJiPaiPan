@@ -740,6 +740,8 @@ window.xjShuffle = xjShuffle;
    表标 data-keep-tc 者宽屏保留 .xj-tc 包装层：预渲染在宽屏取 DOM，首屏表若解包，
    移动端加载后再补会重排首屏；此标记只给首屏可见的表。
    甲型键值表另加 .tbl-kv 标记（表取满容器、值列折行），与数据表的按内容定宽契约分道。
+   折叠件展开与显隐切换只改类名、open 或 hidden，不产生子节点变动；
+   表在收起时取不到布局被跳过，故另看这些属性，表一取得布局即重新拟合。
    🔴 处理状态挂在 table 元素自身，重复 fit 对已处理的表不再动结构：
    本机制自身改 DOM 会触发 MutationObserver，若每轮都解包重包，滚动容器被反复重建，
    横向滚动条随之闪烁且拖不动（滚动位置每轮归零），故幂等是本机制的硬要求。 */
@@ -906,6 +908,20 @@ window.xjShuffle = xjShuffle;
   if(window.MutationObserver){
     mo = new MutationObserver(function(rs){ if(touchesTable(rs)) schedule(); });
     mo.observe(document.documentElement, {childList: true, subtree: true});
+  }
+  /* 折叠与显隐变动不改子节点，只改类名、open、hidden 或内联样式：
+     表在收起时取不到布局被 fit 跳过，展开后不产生子节点变动，只靠子节点观察器等不到重排。
+     故另看含表的元素上的这些属性，表一取得布局即重新拟合；
+     本机制自己给滚动容器挂 .tbl-hs 与写 --xj-cap，这两类变动不算。 */
+  if(window.MutationObserver){
+    new MutationObserver(function(rs){
+      for(var i = 0; i < rs.length; i++){
+        var t = rs[i].target;
+        if(!t || t.nodeType !== 1) continue;
+        if(t.classList && t.classList.contains('tbl-hs')) continue;
+        if(t.querySelector && t.querySelector('table')){ schedule(); return; }
+      }
+    }).observe(document.documentElement, {attributes: true, subtree: true, attributeFilter: ['class', 'open', 'hidden', 'style']});
   }
 })();
 

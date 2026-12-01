@@ -2274,6 +2274,8 @@ body:where(.bz-root):not(.mode-date):not(.mode-lunar) #birthGroup{display:none}
   /* 普通表：首列固定为 2 个汉字宽（写死，含留白），长内容列占余宽。 首列换行规则按字数判定（JS 在 layoutYitiTables 加类）：≤2 字（日主、五行、宜忌、组合、分类…）整词不折； ≥3 字（宫位十神、祖辈宫、六亲身心…）在 2 字宽处自然折行（每行 ≥2 字，不出现单字成行）。 */
   /* 列宽方案（table-layout:auto，border-box 计宽）： 非最后一列均为短标签列（五行、宜忌、组合、分类、项目、宫位十神、维度、层级…），固定 3em（=总宽 3 汉字上限，含留白）。 2 字标签整词放下不折、不单字孤行；4 字标签（如宫位十神）在 3em 内自然折行（每行 ≥2 字）。 最后一列是长文本内容列，不锁宽（width:auto），随屏幕自适应，避免内容长时表格被无限拉高、撑破。 对 2 列表（第 1 列短、第 2 列自适应）与 3/4 列表（前面列短、最后列自适应）同时成立。 */
   .page-bazi #mod-yiti table.stab:not(.stab-a2){table-layout:auto !important}
+  /* 古籍断语两列表：首列是长断语，固定 100% 宽会把两列均分后把长断语挤成高行；窄屏交回列宽契约，按内容取宽、容器横滚。 */
+  .page-bazi #mod-yiti .tbl-hs table.stab-a2{table-layout:auto !important;width:max-content !important;max-width:none !important;min-width:100% !important}
   /* 短标签列（非末列，含表头 th）：border-box 固定 3em（=总宽 3 汉字上限）。 内容区 = 3em - padding(8px) ÷ 11px ≈ 2.3~2.5 字，足够 2 字整词放下（不折叠成 1 字、行）； 4 字标签（宫位十神）在 3em 内自然折为“2+2”；min-width=3em 防止 auto 布局把列压窄 <2 字。 */
   /* 短标签列（非末列，含表头）：默认整词单行（nowrap）不折、无单字孤行； 列宽由 JS(layoutYitiTables) 按本列最长词字数决定并内联写入（≤3 字整词、≥4 字在 2.6em 内折 2+2）。 末列（长文本内容列）不锁宽自适应。stab-ssd（十神经典断语"组合"列）除外，另行换行规则。 */
   .page-bazi #mod-yiti table.stab:not(.stab-a2):not(.stab-cy):not(.stab-ssd) td:not(:last-child),.page-bazi #mod-yiti table.stab:not(.stab-a2):not(.stab-cy):not(.stab-ssd) th:not(:last-child){box-sizing:content-box !important;white-space:nowrap !important;word-break:normal !important;overflow-wrap:break-word !important}
@@ -2285,6 +2287,8 @@ body:where(.bz-root):not(.mode-date):not(.mode-lunar) #birthGroup{display:none}
   .page-bazi #mod-yiti table.stab:not(.stab-a2) td:last-child,.page-bazi #mod-yiti table.stab:not(.stab-a2) th:last-child{width:auto !important;word-break:normal !important;overflow-wrap:break-word !important}
   /* 方向列（6.1 职业方向与宜忌）：响应式下允许换行，不 nowrap 撑宽。 */
   .page-bazi table.stab td.nowrap{width:auto;white-space:normal}
+  /* 干支关系长标签：争合、妒合与刑等长句在窄屏改整行块，可换行，不被 nowrap 撑出容器。 */
+  .rel.zheng,.rel.long{white-space:normal;word-break:break-word;overflow-wrap:anywhere;flex:1 1 100%;max-width:100%;text-align:left}
 }
 
 .page-bazi .sub-h{font-size:var(--tier4);color:var(--gold2);margin:var(--sp-2) 0 var(--sp-1);font-weight:400}
