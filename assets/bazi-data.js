@@ -466,7 +466,7 @@ const JINSHEN=['乙丑','己巳','癸酉'];
 const JIN_SHEN_RI=['甲子','甲午','己卯','己酉'];
 const TUI_SHEN_RI=['壬辰','壬戌','戊辰','戊戌'];
 // 外格杂格（日柱、时柱特殊格局，独立于正格八格与变格专旺、从、两气、化气）
-// 全表：子平外格之主要者，凡命局符合即识别，供格局用神行补充标注（不覆盖正格、变格取格）。
+// 全表：子平外格之主要者，凡命局符合即识别，供格局喜用行补充标注（不覆盖正格、变格取格）。
 const ZAGE_DEF=[
   // pri=成格严格度（成格条件越苛刻、越贵，主格越优先）：三合、看全柱贵格高，仅日柱离散格低
   {n:'魁罡格', pri:10, d:['庚戌','庚辰','壬辰','戊戌'], xi:'印星、比劫', ji:'财星、官杀', yun:'喜身强运任之，忌财官显露、刑冲克破', note:'刚烈果决、掌权持重；喜身强、印比助。'},
@@ -1715,24 +1715,24 @@ const GAN_OF_WX = {'木':['甲','乙'],'火':['丙','丁'],'土':['戊','己'],'
 const REN_LUQIAN = {'甲':'卯','乙':'辰','丙':'午','丁':'未','戊':'午','己':'未','庚':'酉','辛':'戌','壬':'子','癸':'丑'};
 const REN_WUYIN = {'甲':'卯','丙':'午','戊':'午','庚':'酉','壬':'子'};
 const GE_USE = {
-  '正官格':{xi:'财星、财生官、印星、印护官',ji:'伤官克官、官杀混杂、地支刑冲'},
+  '正官格':{xi:'财星（财生官）、印星（印护官）',ji:'伤官克官、官杀混杂、地支刑冲'},
   '七杀格':{xi:'食神制杀、印星化杀',ji:'财星生杀、杀重无制'},
   '正印格':{xi:'官杀、比劫',ji:'财星破印、食伤泄印'},
-  '偏印格':{xi:'财星、比劫',ji:'食神、枭神夺食'},
-  '食神格':{xi:'财星、食神生财',ji:'偏印夺食'},
-  '伤官格':{xi:'财星、印星',ji:'正官、伤官见官'},
-  '正财格':{xi:'食伤生财、官杀护财',ji:'比劫夺财'},
+  '偏印格':{xi:'财星、比劫',ji:'食神（枭神夺食）'},
+  '食神格':{xi:'财星（食神生财）',ji:'偏印夺食'},
+  '伤官格':{xi:'财星、印星',ji:'正官（伤官见官）'},
+  '正财格':{xi:'食伤（食伤生财）、官杀（官杀护财）',ji:'比劫夺财'},
   '偏财格':{xi:'食伤、官杀',ji:'比劫分财'},
   '建禄格':{xi:'财官食伤',ji:'比劫争财、无财官则孤'},
+  '羊刃格':{xi:'官杀制刃、食伤泄秀',ji:'刑冲重刃、无制则凶'},
   '羊刃格之禄前一辰说':{xi:'官杀制刃、食伤泄秀',ji:'刑冲重刃、无制则凶'},
-  '羊刃格之五阴干无刃说':{xi:'官杀制刃、食伤泄秀',ji:'刑冲重刃、无制则凶'},
   '月劫格':{xi:'财官食伤（禄劫同途，与建禄格同参）',ji:'比劫争财、无财官则孤'}
 };
 /* 格局成败救应（《子平真诠·论格局》）：成格者用神透干得根、相神护持；破格者用神被伤，
    有救则败而复成、无救则格破无用。GE_USE 逐格写明破格之由（伤官克官、官杀混杂、枭神夺食、比劫夺财等），
    此处按格立条目：破为何事、救为何神、救应落处如何判有力。
-   破（po）为破格之神之十神类，救（jiu）为制破格之神或护用神者之十神类，六字皆十神类名，
-   与 GE_USE 的 xi/ji 同口径，不另立一套五行表，免两处各判一次。 */
+   破（po）为破格之神，救（jiu）为制破格之神或护用神者；两者可写具体十神名，也可写十神类名，
+   判据 catPresent 两者皆认，具体名只对同名、类名对同类诸神。 */
 const GE_BREAK = {
   '正官格':[{po:'伤官', why:'伤官克官，官格被伤', jiu:'印星', how:'印制伤官以护官'},
             {po:'七杀', why:'官杀混杂，官格不清', jiu:'食神', how:'食神制杀留官，或合杀取清'}],
@@ -1744,8 +1744,8 @@ const GE_BREAK = {
   '正财格':[{po:'比劫', why:'比劫夺财', jiu:'官杀', how:'官杀制劫护财'}],
   '偏财格':[{po:'比劫', why:'比劫分财', jiu:'官杀', how:'官杀制劫护财'}],
   '建禄格':[{po:'比劫', why:'比劫争财，禄无所用', jiu:'官杀', how:'官杀制劫，禄归财官之用'}],
+  '羊刃格':[{po:'比劫', why:'刃无制而刑冲', jiu:'官杀', how:'官杀制刃'}],
   '羊刃格之禄前一辰说':[{po:'比劫', why:'刃无制而刑冲', jiu:'官杀', how:'官杀制刃'}],
-  '羊刃格之五阴干无刃说':[{po:'比劫', why:'刃无制而刑冲', jiu:'官杀', how:'官杀制刃'}],
   '月劫格':[{po:'比劫', why:'比劫争财，劫无所用', jiu:'官杀', how:'官杀制劫，劫归财官之用'}]
 };
 const BZ_QUOTE = {
@@ -2251,11 +2251,10 @@ function baziAnalysis(BZ){
      本神之比肩、劫财在格局白话与十神表里仍各见其分，不失正偏。 */
   const geNameOf = tg => (tg==='比肩'||tg==='劫财') ? '月劫格' : tg+'格';
   if(mz===LU[dg]) geName='建禄格';
-  /* 羊刃格按取刃之说出格名，读者由此可辨此盘是按哪一说立的刃格。
-     五阳干两说同支，月支为刃时先判五阴干无刃说，阳干即出此格，禄前一辰说不并出，故同支不并出两格；
-     五阴干不入五阴干无刃说，故回落禄前一辰说，阴干出禄前一辰说之格。
+  /* 羊刃格按阴阳干分列：五阳干两说同支，月支为刃即出羊刃格；
+     五阴干不入五阴干无刃说，唯禄前一辰说立刃，出羊刃格之禄前一辰说。
      两说共用一套阳干刃支，分歧只在阴干立不立刃，阴干之刃支亦唯禄前一辰说有之。 */
-  else if(mz===REN_WUYIN[dg]) geName='羊刃格之五阴干无刃说';
+  else if(mz===REN_WUYIN[dg]) geName='羊刃格';
   else if(mz===REN_LUQIAN[dg]) geName='羊刃格之禄前一辰说';
   else {
     // 取格：月令藏干透出者取格（《子平真诠》月令为用神所出）。本气透干恒取本气；
@@ -2274,13 +2273,13 @@ function baziAnalysis(BZ){
     }
   }
   geCriterion.push({key:'取格（月令）', basis:BZ_BASIS.geMonth, input:{monthZhi:mz, dayGan:dg, monthMainQi:mbWx, benGan:(HIDE[mz]||[mz])[0], siGan:(si&&si.gan)||null, gans, lu:LU[dg], renWuyin:REN_WUYIN[dg], renLuqian:REN_LUQIAN[dg], geGan:geGan||null},
-    threshold:'月支为日主临官取建禄格；月支为五阴干无刃说之刃支取羊刃格之五阴干无刃说；月支为禄前一辰说之刃支取羊刃格之禄前一辰说；余者本气透干取本气，本气不透而司令透干取司令，否则依本气',
+    threshold:'月支为日主临官取建禄格；月支为阳干之刃取羊刃格；月支为阴干禄前一辰之刃取羊刃格之禄前一辰说；余者本气透干取本气，本气不透而司令透干取司令，否则依本气',
     result:{geName, geGan:geGan||null}});
   let geUse=GE_USE[geName]||{xi:'依格局而定',ji:'依格局而定'};
-  // 身强身弱属“状态”而非“用神条目”，原写死进格局用神表（如偏财格 ji 恒带“身弱”），会使所有该格盘不论强弱都显示同一句身弱、身强，不能适应所有八字。
-  // 格局用神只表格局本身的十神、五行喜忌；身弱由本处按实际强弱动态叠加（身强则不显示身弱）。外格在下面会重建 geUse，此处叠加不生效。
+  // 身强身弱属状态而非喜用条目，随本盘强弱动态叠加，不作格局喜用表的固定项。
+  // 格局喜用只表格局本身的十神、五行喜忌；身弱由本处按实际强弱动态叠加（身强则不显示身弱）。外格在下面会重建 geUse，此处叠加不生效。
   if(weak && geUse.xi && geUse.xi.indexOf('身弱')<0){
-    geUse={xi: geUse.xi+'（身弱，用神之外须兼用印比扶身，方堪任财官）', ji: geUse.ji};
+    geUse={xi: geUse.xi+'（身弱，喜用之外须兼用印比扶身，方堪任财官）', ji: geUse.ji};
   }
   // 外格识别（特殊格局）：从格、专旺、两气成象
   const wxSet2=new Set();
@@ -2519,8 +2518,7 @@ function baziAnalysis(BZ){
   // 杂格主格：xi/ji 为杂格本格喜忌（五行字直接取，十神类按日主映射，如魁罡"印星、比劫"跨日主亦成立）
   const _zageWx=(s)=>{ const set=new Set(); String(s||'').replace(/[（(][^）)]*[）)]/g,'').split(/[、,，，]/).forEach(t=>{ const x=t.trim(); if('木火土金水'.indexOf(x)>=0) set.add(x); else if(/印|枭/.test(x)) set.add(shengWxOfC(dwx)); else if(/比|劫|刃/.test(x)) set.add(dwx); else if(/食|伤/.test(x)) set.add(WX_SHENG[dwx]); else if(/财/.test(x)) set.add(WX_KE[dwx]); else if(/官|杀/.test(x)) set.add(keWxOfC(dwx)); }); return Array.from(set); };
   const _gxiWx = isZaGe ? _zageWx(geUse.xi) : structWxOf(extractCats(geUse.xi), geUse.xi, dwx, !!geOuter);
-  // 冲突消解：同五行既在喜又在忌（如正官格"官为用神"喜官杀，忌句又含"官杀混杂"），
-  // 用神五行优先，忌五行剔除，避免喜忌同五行自相矛盾
+  // 冲突消解：同五行既在喜又在忌时，喜用五行优先，忌五行剔除，避免喜忌同五行自相矛盾
   const _gjiWx = (isZaGe ? _zageWx(geUse.ji) : structWxOf(extractCats(geUse.ji), geUse.ji, dwx, !!geOuter)).filter(w=>_gxiWx.indexOf(w)<0);
   geUse={ ...geUse,
     xiCats: extractCats(geUse.xi), jiCats: extractCats(geUse.ji),
@@ -2532,15 +2530,17 @@ function baziAnalysis(BZ){
   const xiRoot=BZ.zhis.some(z=>(HIDE[z]||[]).some(h=>xiGans.includes(h)));
   let geQing = geOuter ? (geOuter==='从格'||geOuter.indexOf('从')===0?'从神旺则清（弃命相从，从神即用）':'清纯（特殊格局，一气专凝）')
                        : (xiTou&&xiRoot)?'清（喜用透干得根，格局成立）':(xiTou||xiRoot)?'半清（喜用有一气）':'浊（喜用虚浮，待岁运引出）';
-  // 格局层次：成格、变格、破格（正格按用神透干得根判定；外格另论）
+  // 格局层次：成格、变格、破格（正格按喜用透干得根判定；外格另论）
   let geLevel, geLevelNote, geBreak=[];
-  /* 十神类落处：某十神类在四柱的落处（透干否、坐支本气通根否、别支得根否）。
+  /* 十神落处：某十神或十神类在四柱的落处（透干否、坐支本气通根否、别支得根否）。
      正格破格与相神两处共用，故提在成败块之外；日干自身不入透干（日主不参与破与相）。 */
-  const tenOfGan=g=>shenCat(tenGod(dg,g));
+  const TEN_SPECIFIC=new Set(Object.keys(TEN_CLASS));
+  const tenMatch=(name,cat)=>TEN_SPECIFIC.has(cat)?name===cat:shenCat(name)===cat;
   const catPresent=(cats)=>{
     let tou=[], root=[];
-    gans.forEach((g,i)=>{ if(i!==2 && cats.includes(tenOfGan(g))) tou.push(g); });
-    BZ.zhis.forEach(z=>{ (HIDE[z]||[]).forEach(h=>{ if(cats.includes(tenOfGan(h))) root.push(h); }); });
+    const hit=g=>cats.some(c=>tenMatch(tenGod(dg,g),c));
+    gans.forEach((g,i)=>{ if(i!==2 && hit(g)) tou.push(g); });
+    BZ.zhis.forEach(z=>{ (HIDE[z]||[]).forEach(h=>{ if(hit(h)) root.push(h); }); });
     return {tou, root:[...new Set(root)], any:tou.length>0||root.length>0};
   };
   /* 成局之查：三合局、三会方皆聚一方之气，某五行得之则势成（支元相合之通例，非专篇断语，故不标篇目）。
@@ -2576,34 +2576,34 @@ function baziAnalysis(BZ){
     geCriterion.push({key:'成格（特殊格）', basis:BZ_BASIS.geOuter, input:{geOuter}, threshold:'外格一气专凝或化气成形即成立，破格之患在岁运逆其势', result:geLevel});
     geCriterion.push({key:'层次判据', basis:BZ_BASIS.geLevelOuter, input:{geOuter, special:true}, threshold:'外格成格即定层次，破格之患在岁运逆其势', result:geLevel});
   } else {
-    // 用神五行：直接读编译好的 geUse.xiWx（结构化字段，直接读取）
+    // 喜用五行：直接读编译好的 geUse.xiWx（结构化字段，直接读取）
     const _useWx=new Set(geUse.xiWx||[]);
     const guWx=_useWx;
     const guGans=[...guWx].flatMap(w=>GAN_OF_WX[w]);
     const guTou=gans.some(g=>guGans.includes(g));
     const guRoot=BZ.zhis.some(z=>(HIDE[z]||[]).some(h=>guGans.includes(h)));
-    const guFails=!guTou && !guRoot;   // 用神彻底虚浮（不透干且不得根）
-    // 破格判定：用神虚浮，且存在专破此格之力（克用神之五行成势、用神根被冲、财格比劫夺财）。
-    // 关键：破格之力不得是用神本身（避免把“用神成势”误判为破格）。
+    const guFails=!guTou && !guRoot;   // 喜用彻底虚浮（不透干且不得根）
+    // 破格判定：喜用虚浮，且存在专破此格之力（克喜用之五行成势、喜用根被冲、财格比劫夺财）。
+    // 关键：破格之力不得是喜用本身（避免把“喜用成势”误判为破格）。
     const breakWx=new Set();
-    [...guWx].forEach(w=>{ const ke=Object.keys(WX_KE).find(k=>WX_KE[k]===w); if(ke && !guWx.has(ke)) breakWx.add(ke); }); // 克用神者
+    [...guWx].forEach(w=>{ const ke=Object.keys(WX_KE).find(k=>WX_KE[k]===w); if(ke && !guWx.has(ke)) breakWx.add(ke); }); // 克喜用者
     if(/财/.test(geName) && !isZaGe && !guWx.has(dwx)) breakWx.add(dwx);          // 财格：比劫夺财（杂格不套正格破格特判）
     if(/官杀|正官|七杀/.test(geName) && !isZaGe) breakWx.delete(keWo);            // 官杀乃格局本体，不作文破格力（杂格不套）
     const breakGans=[...breakWx].flatMap(w=>GAN_OF_WX[w]);
     const breakTou=gans.some(g=>breakGans.includes(g));
     const breakRoot=BZ.zhis.some(z=>(HIDE[z]||[]).some(h=>breakGans.includes(h)));
     const poStrong=(breakTou||breakRoot) && [...breakWx].some(w=>(cnt[w]||0)>=2);
-    // 用神之根被冲（地支六冲抵消用神根气）
+    // 喜用之根被冲（地支六冲抵消喜用根气）
     const guZhiSet=new Set(BZ.zhis.filter(z=>(HIDE[z]||[]).some(h=>guGans.includes(h))));
     const rootChong=guZhiSet.size>0 && BZ.zhis.some(z=>{ const c=DIZHI_CHONG.find(p=>p[0]===z||p[1]===z); const other=c?(c[0]===z?c[1]:c[0]):null; return other && guZhiSet.has(other); });
     const isPo=guFails && (poStrong || rootChong);
-    geCriterion.push({key:'用神落处', basis:BZ_BASIS.geUsePos, input:{useWx:[...guWx], guTou, guRoot, guFails},
-      threshold:'用神五行之干透干为 guTou，地支藏干见之为 guRoot，两者皆无为虚浮',
+    geCriterion.push({key:'喜用落处', basis:BZ_BASIS.geUsePos, input:{useWx:[...guWx], guTou, guRoot, guFails},
+      threshold:'喜用五行之干透干为 guTou，地支藏干见之为 guRoot，两者皆无为虚浮',
       result:{guTou, guRoot, guFails}});
     geCriterion.push({key:'破格之力', basis:BZ_BASIS.gePo, input:{breakWx:[...breakWx], breakTou, breakRoot, poStrong, rootChong, guFails},
-      threshold:'克用神之五行或财格之比劫为破格之力；破神透干或得根且其五行在局中两位以上为成势；用神之根逢冲亦破',
+      threshold:'克喜用之五行或财格之比劫为破格之力；破神透干或得根且其五行在局中两位以上为成势；喜用之根逢冲亦破',
       result:{isPo}});
-    /* 破格之门不止"用神虚浮"一路：GE_USE 逐格写明的破格之由（伤官克官、官杀混杂、枭神夺食、
+    /* 破格之门不止"喜用虚浮"一路：GE_USE 逐格写明的破格之由（伤官克官、官杀混杂、枭神夺食、
        比劫夺财等）按 GE_BREAK 逐格查：
        破格之神透干或得根即成破格之势，再看救应之神是否得力（透干得根为有力、仅藏支为待引、
        四柱皆无为无救）。有救者败而复成，无救者格破无用，破而带救者格成而带疾。 */
@@ -2653,51 +2653,56 @@ function baziAnalysis(BZ){
     if(guTou&&guRoot){
       if(poDead){
         geLevel='破格';
-        geLevelNote='用神虽透干得根，然'+worst.note+'。';
+        geLevelNote='喜用虽透干得根，然'+worst.note+'。';
       } else if(hasPo){
         geLevel='成格（带疾）';
-        geLevelNote='用神透干得根，格局成立；'+geBreakList.map(b=>b.note).join('；')+'。';
+        geLevelNote='喜用透干得根，格局成立；'+geBreakList.map(b=>b.note).join('；')+'。';
       } else {
-        geLevel='成格（清纯）'; geLevelNote='用神透干得根，格局成立、清纯。';
+        geLevel='成格（清纯）'; geLevelNote='喜用透干得根，格局成立、清纯。';
       }
     }
-    else if(isPo){ geLevel='破格'; geLevelNote='用神虚浮不上局，且局中'+[...breakWx].map(w=>w+'行').join('、')+(rootChong?'冲克用神之根':'成势专破此格（'+geName+'）')+'，格局被破，宜制化破格之力、借岁运扶用神。'; }
+    else if(isPo){ geLevel='破格'; geLevelNote='喜用虚浮不上局，且局中'+[...breakWx].map(w=>w+'行').join('、')+(rootChong?'冲克喜用之根':'成势专破此格（'+geName+'）')+'，格局被破，宜制化破格之力、借岁运扶喜用。'; }
     else if(poDead){
-      geLevel='破格'; geLevelNote='用神未透干不得根，兼'+worst.note+'。';
+      geLevel='破格'; geLevelNote='喜用未透干不得根，兼'+worst.note+'。';
     }
     else if(hasPo){
       geLevel='半成格（破而有救）';
-      geLevelNote='用神仅得透干或得根其一，格局半成；'+geBreakList.map(b=>b.note).join('；')+'。';
+      geLevelNote='喜用仅得透干或得根其一，格局半成；'+geBreakList.map(b=>b.note).join('；')+'。';
     }
-    else if(guTou||guRoot){ geLevel='半成格（用神半透）'; geLevelNote='用神仅得透干或得根其一，格局半成，岁运引出方全。'; }
-    else { geLevel='待成格（用神未透）'; geLevelNote='用神未透干不得根，且无明显破格之力，格局待成，须岁运引动。'; }
+    else if(guTou||guRoot){ geLevel='半成格（喜用半透）'; geLevelNote='喜用仅得透干或得根其一，格局半成，岁运引出方全。'; }
+    else { geLevel='待成格（喜用未透）'; geLevelNote='喜用未透干不得根，且无明显破格之力，格局待成，须岁运引动。'; }
     geCriterion.push({key:'层次判据', basis:BZ_BASIS.geLevel, input:{guTou, guRoot, isPo, poDead, hasPo, worst:worst?{po:worst.po, power:worst.power}:null},
-      threshold:'透干且得根者成格，破神无救或救而不行为破格，破而有救为成格带疾；用神虚浮兼破力为破格；未透不得根而破神无救为破格；有救为半成；仅得其一为半成；皆无为待成',
+      threshold:'透干且得根者成格，破神无救或救而不行为破格，破而有救为成格带疾；喜用虚浮兼破力为破格；未透不得根而破神无救为破格；有救为半成；仅得其一为半成；皆无为待成',
       result:geLevel});
     geBreak=geBreakList;
   }
-  /* 相神（《子平真诠·论相神》）：相神者辅格而成用者也，生用神者为相，制忌护用者亦为相。
-     用神既由月令取定，成格与否更看有无相神：无相神则格孤，有相神则格活。
-     相神之力与用神同一部口径（透干得根为有力、仅透无根为力浮、仅藏支为待引、皆无为原局不现）。 */
+  /* 相神（《子平真诠·论相神》）：相神者辅格而成用者也，生喜用者为相，制忌护用者亦为相。
+     格局既由月令取定，成格与否更看有无相神：无相神则格孤，有相神则格活。
+     相神之力与喜用同一部口径（透干得根为有力、仅透无根为力浮、仅藏支为待引、皆无为原局不现）。 */
   const geXiang=(()=>{
     if(geOuter||isZaGe) return null;
     const useCats=extractCats(geUse.xi), jiCatsOf=extractCats(geUse.ji);
     if(!useCats.length) return null;
-    /* 相神不得取忌神之类：生用神者是相、制忌护用者亦是相，然某类既列本格之忌、又不在喜用之中，
+    /* 相神不得取忌神之类：生喜用者是相、制忌护用者亦是相，然某类既列本格之忌、又不在喜用之中，
        则取之为相便与本格忌法自相矛盾（月劫格忌比劫争财，食伤之生源恰是比劫，若径取比劫为相，
        便是以本格所忌者为相）。故候选先汰去入忌而未入喜之类；既入喜者从喜，与本格喜忌冲突消解同口径。 */
-    const notJi=(c)=>!(jiCatsOf.includes(c) && !useCats.includes(c));
-    // 生用神之类：十神链上一环（官得财生、印得官生、财得食生……按用神类反推其生源）
+    const catOf=c=>shenCat(c);
+    const useCatSet=new Set(useCats.map(catOf));
+    const jiCatSet=new Set(jiCatsOf.map(catOf));
+    const notJi=(c)=>{ const cc=catOf(c); return !(jiCatSet.has(cc) && !useCatSet.has(cc)); };
+    // 生喜用之类：十神链上一环（官得财生、印得官生、财得食生……按喜用类反推其生源）
     const SHENG_PAIR={'官杀':'财星','财星':'食伤','印星':'官杀','食伤':'比劫','比劫':'印星'};
     const srcCat=useCats.map(c=>SHENG_PAIR[c]).filter(c=>c&&notJi(c));
-    // 制忌护用之类：克忌神之类（忌伤官者印制之、忌七杀者食制之、忌比劫者官制之、忌枭者财制之）
-    const KEJI_PAIR={'伤官':'印星','食神':'偏印','七杀':'食神','官杀':'食神','比劫':'官杀','财星':'比劫','偏印':'财星'};
-    const guardCats=[...new Set(jiCatsOf.flatMap(c=>{
-      const g=[];
-      Object.keys(KEJI_PAIR).forEach(k=>{ if(c.indexOf(k)>=0 && KEJI_PAIR[k] && !useCats.includes(KEJI_PAIR[k]) && notJi(KEJI_PAIR[k])) g.push(KEJI_PAIR[k]); });
-      return g;
-    }))].filter(Boolean);
-    const pickCats=[...new Set([...srcCat, ...guardCats])];
+    const srcSet=new Set(srcCat.map(catOf));
+    // 制忌护用之类：克忌神之类（忌食伤者印制之、忌官杀者食制之、忌比劫者官制之、忌印星者财制之）
+    const KEJI_PAIR={'食伤':'印星','官杀':'食神','印星':'财星','财星':'比劫','比劫':'官杀'};
+    const guardCats=[...new Set(jiCatsOf.map(c=>KEJI_PAIR[c]).filter(Boolean))].filter(c=>{
+      const cc=catOf(c);
+      return !useCatSet.has(cc) && !srcSet.has(cc) && notJi(c);
+    });
+    /* 相神辅格，不含格神自身：格神所属十神类不入取相，免伤官格列食伤、偏印格列印星一类重复。 */
+    const geSelf=(geName==='建禄格'||geName==='月劫格'||geName.indexOf('羊刃格')===0)?'比劫':shenCat(geName.replace(/格$/,''));
+    const pickCats=[...new Set([...srcCat, ...guardCats])].filter(c=>catOf(c)!==geSelf);
     if(!pickCats.length) return null;
     const at=catPresent(pickCats);
     /* 格已破而无救、或救而不行者，相神不得再言辅格而活：格破则相神无从辅起，
@@ -2761,7 +2766,7 @@ function baziAnalysis(BZ){
   const vxOf=z=>GAN_WX[(HIDE[z]||[z])[0]];
   const dz=BZ.zhis[2], mz2=BZ.monthZ;
   const rootZhiSet=new Set(BZ.zhis.filter(z=>(HIDE[z]||[]).includes(dg)));   // 含日主本干之支（日主之根）
-  // 结构病药用“有效喜忌”：外格（从、专旺、两气、化气）以格局用神五行（geUse.xiWx/jiWx，顺势口径）为准，
+  // 结构病药用“有效喜忌”：外格（从、专旺、两气、化气）以格局喜用五行（geUse.xiWx/jiWx，顺势口径）为准，
   // 普通格以扶抑 xiWxSet/jiWxSet 为准，避免外格盘（如从财格喜火）把喜用之根误判为“忌神之根”。
   const xiWxS = ((geOuter||isZaGe) && geUse.xiWx) ? new Set(geUse.xiWx) : xiWxSet;
   const jiWxS = ((geOuter||isZaGe) && geUse.jiWx) ? new Set(geUse.jiWx) : jiWxSet;

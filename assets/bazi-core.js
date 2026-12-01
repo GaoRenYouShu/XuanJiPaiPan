@@ -2614,7 +2614,7 @@ function paipanSig(){
          + '|' + (window.__xjAnchor || '');
 }
 /* 去括注：只摘全角括注，清浊之随文注解一摘即净。
-   层次之括注是层次本身的一档，如成格带疾、半成格用神半透皆以括注区分，摘去便与下句判语自相矛盾，
+   层次之括注是层次本身的一档，如成格带疾、半成格喜用半透皆以括注区分，摘去便与下句判语自相矛盾，
    故层次不去括注；层次自带括注，凡引它入句处不得再套一层全角括号。 */
 function stripCat(t){ return (t||'').replace(/（.*?）/g,''); }
 /* 起运岁数标注：起运年龄统一为传统“虚岁”（出生即 1 岁，每过一次农历新年增 1），
@@ -2649,7 +2649,7 @@ function renderOverview(BZ, yd){
   if(!A) return '';
   const dg=BZ.dayGan, dwx=GAN_WX[dg]||'';
   const ge=(A.geOuter||A.geName||'普通格');
-  // 喜用统一读综合、顺势口径（synthesis）：普通格=扶抑、特殊格=顺势，与"岁运宜见、忌见"、格局用神一致，防特殊格盘两套喜忌并存
+  // 喜用统一读综合、顺势口径（synthesis）：普通格=扶抑、特殊格=顺势，与"岁运宜见、忌见"、格局喜用一致，防特殊格盘两套喜忌并存
   const xi=(A.synthesis&&A.synthesis.xiWxEff&&A.synthesis.xiWxEff.length)?A.synthesis.xiWxEff.join('、'):((A.xiWx&&A.xiWx.length)?A.xiWx.join('、'):'无');
   const strength=A.strength||'无';
   const score=(typeof A.score==='number')?A.score.toFixed(1):'无';
@@ -2984,6 +2984,9 @@ function renderBaziPage(R, BZ = window.BZ){
   }
   html+=renderTable(_cols, '四柱', _showYun?'equal8':'equal4');
   const shenshaSummary=renderShenshaSummary(cols, '四柱基础信息表');
+  /* 排大运与排流年：四柱表之后接岁运一览。取舍与四柱表岁运四列一致：
+     1900 年以前出生者岁运已尽，与排盘当下无涉，不入此表。 */
+  if(_showYun && _yd) html+=renderBaziYunTables(BZ, _yd);
   // 基础信息字段流：农历、生肖、星座、二十八宿、三垣、命卦、节气、旬首旬空
   // 与命局速览（日主、格局、喜用、身强身弱、旺衰评分）并为一条双栏字段流（与老黄历、道历同构）。
   let infoFlow='';
@@ -3183,7 +3186,7 @@ function fmtAstroDate(dt){
   return yLabel+m+'月'+d+'日';
 }
 
-/* 单柱整体倾向：由十神喜忌、五行喜用、格局用神 综合得出（神煞与十神已在“所选干支详情”小模块呈现，此处仅给结论） */
+/* 单柱整体倾向：由十神喜忌、五行喜用、格局喜用 综合得出（神煞与十神已在“所选干支详情”小模块呈现，此处仅给结论） */
 function duanVerdict(gz, lvl, BZ){
   if(!gz||gz.length<2) return '平顺';
   const A=getAnalysis(BZ);
@@ -3627,6 +3630,91 @@ function renderTable(cols, head, cls){
   const sha=`<tr><td class="small">神煞</td>${cols.map(c=>_td(c)||`<td class="small">${c.sha.length?shaSpans(c.sha):'无'}</td>`).join('')}</tr>`;
   return `<table class="bazi-table${_cls}">${headTpl}${xing}${gan}${zhi}${hide}${nayin}${kong}${dishi}${zizuo}${muku}${sha}</table>`;
 }
+/* ============ 基础信息：排大运与排流年 ============
+   大运横排十步，行取干支、十神、十二长生、虚岁与起运年份；当前运标亮。
+   流年区初始隐藏，点选一运后只列该运十年干支与岁数；再点同运即收起。
+   十神以日干为主，十二长生取日干临运支，岁数为虚岁。 */
+function renderBaziYunTables(BZ, yd){
+  const all=(yd&&yd.steps)||[];
+  const steps=all.filter(s=>!s.empty && s.gz);
+  if(!steps.length) return '';
+  const dg=BZ.dayGan;
+  const first=all[0]||{};
+  const cy=baziNowDate().getFullYear();
+  let curIdx=0;
+  steps.forEach((s,i)=>{ if(s.year<=cy) curIdx=i; });
+  const cur=i=>(i===curIdx?' cur':'');
+  window._bzYunSteps=steps.map(s=>({gz:s.gz,year:s.year,age:s.age}));
+  window._bzYunCur=curIdx; window._bzYunSel=null;
+  let h=`<h4 class="det-h">排大运</h4>
+  <div class="yun-scroll"><table class="bazi-table bz-dayun" id="bzDayunTbl" onclick="bzYunPickAt(event)"><thead><tr><th>大运</th><th>起运</th>${steps.map((s,i)=>`<th class="bz-dy-pick${cur(i)}" title="查看第${i+1}运十年流年">第${i+1}运</th>`).join('')}</tr></thead><tbody>
+  <tr><td class="small">干支</td><td class="small">-</td>${steps.map((s,i)=>`<td class="bz-dy-gz${cur(i)}">${s.gz}</td>`).join('')}</tr>
+  <tr><td class="small">十神</td><td class="small">-</td>${steps.map((s,i)=>`<td class="small${cur(i)}">${tenGod(dg,s.gan)}</td>`).join('')}</tr>
+  <tr><td class="small">十二长生</td><td class="small">-</td>${steps.map((s,i)=>`<td class="small${cur(i)}">${getChangSheng(dg,s.zhi)||'无'}</td>`).join('')}</tr>
+  <tr><td class="small">岁数</td><td class="small">${first.age||''}</td>${steps.map((s,i)=>`<td class="small${cur(i)}">${s.age}</td>`).join('')}</tr>
+  <tr><td class="small">年份</td><td class="small">${first.year||''}</td>${steps.map((s,i)=>`<td class="small${cur(i)}">${s.year}</td>`).join('')}</tr>
+  </tbody></table></div>
+  <div class="sub-note">点选任一运，查看该运十年流年；岁数为虚岁，年份为该步起运公历年。</div>
+  <div id="bzLnWrap" hidden><h4 class="det-h">排流年</h4><div id="bzLnBody"></div></div>`;
+  return h;
+}
+/* 单运流年表：只出点选之运的十年，不并列其余各运 */
+function bzYunTableHtml(i){
+  const s=(window._bzYunSteps||[])[i];
+  if(!s) return '';
+  const BZ=window.BZ||{};
+  const years=[]; for(let y=s.year;y<s.year+10;y++) years.push(y);
+  let h=`<div class="det-h">第${i+1}运 ${s.gz} ${s.year}–${s.year+9}年 ${s.age}–${s.age+9}岁</div>`;
+  h+=`<table class="bazi-table bz-liunian"><tbody>`;
+  for(let g=0;g<2;g++){
+    const chunk=years.slice(g*5,g*5+5);
+    h+=`<tr><th>流年</th>${chunk.map(y=>`<th>${y}</th>`).join('')}</tr>`;
+    h+=`<tr><td class="small">岁数</td>${chunk.map(y=>`<td class="small">${y-BZ.birthYear+1}</td>`).join('')}</tr>`;
+    h+=`<tr><td class="small">干支</td>${chunk.map(y=>`<td>${liunianAtYear(BZ,y)}</td>`).join('')}</tr>`;
+  }
+  h+=`</tbody></table>`;
+  return h;
+}
+/* 标亮一运：清去全表标记，只留该列 */
+function bzYunMark(i){
+  const tbl=document.getElementById('bzDayunTbl');
+  if(!tbl) return;
+  for(let r=0;r<tbl.rows.length;r++){
+    const cells=tbl.rows[r].cells;
+    for(let c=0;c<cells.length;c++) cells[c].classList.remove('cur');
+    const cell=cells[i+2];
+    if(cell) cell.classList.add('cur');
+  }
+}
+/* 点选大运：标亮该列，流年区只显示该运一组并滚过去；再点同运即收起，标亮回到当前运 */
+function bzYunPick(i){
+  const wrap=document.getElementById('bzLnWrap');
+  const body=document.getElementById('bzLnBody');
+  if(!wrap || !body) return;
+  if(!wrap.hidden && window._bzYunSel===i){
+    wrap.hidden=true;
+    body.innerHTML='';
+    window._bzYunSel=null;
+    bzYunMark(typeof window._bzYunCur==='number'?window._bzYunCur:i);
+    return;
+  }
+  wrap.hidden=false;
+  body.innerHTML=bzYunTableHtml(i);
+  window._bzYunSel=i;
+  bzYunMark(i);
+  if(body.scrollIntoView){
+    try{ body.scrollIntoView({block:'start',behavior:'smooth'}); }
+    catch(e){ body.scrollIntoView(); }
+  }
+}
+/* 表格内点选：由所点格取运序，首两列（行名与起运）不参与 */
+function bzYunPickAt(e){
+  const cell=e.target && e.target.closest ? e.target.closest('th,td') : null;
+  if(!cell) return;
+  const ci=cell.cellIndex;
+  if(ci<2) return;
+  bzYunPick(ci-2);
+}
 /* 神煞信息过载治理：四柱表逐柱罗列全部神煞易过载。此处聚合全命局神煞，按“吉凶权重”排序，
    给出核心神煞速览（吉、凶分列，取权重最高者），点击仍弹出详解；完整清单保留在四柱基础信息表内供细查。 */
 function renderShenshaSummary(cols, where){
@@ -3900,7 +3988,7 @@ function renderYinYangNote(BZ){
 /* ============ 双盘对照（六层十四项）============
    主盘与对比盘各按各的日主独立起分析（getAnalysis 两算，不混算）。对照分六层各成体系：
    甲、日主层：双向十神（我见他、他见我互论）与旺衰三因子逐项并列；
-   乙、格局层：两盘各立何格、成败层次、对方日主于我格局用神是成全是相犯；
+   乙、格局层：两盘各立何格、成败层次、对方日主于我格局喜用是成全是相犯；
    丙、十神能量层：五类能量占比两盘并列（读 ssTenGodEnergy 十神级聚合，禁数个数），对方最旺之类以我日主论之；
    丁、五行层：分布两组并列（计藏干全量与明面）、两盘所缺、互补相碍之判（只述结构事实，禁人事吉凶，婚配属合婚页专项不越界）；
    戊、干支交叉层：两盘干支十六组全查（凡五合、六冲、六合、三合半合、刑、害、破、暗合逐条列出），
@@ -4176,7 +4264,7 @@ function renderAnalysis(BZ, shenshaSummary, cols){
   const geQing=stripCat(A.geQing), geLevel=A.geLevel, geLevelNote=stripCat(A.geLevelNote);
   const fuPills=(arr,cls)=>arr.map(t=>`<span class="fu-pill ${cls}">${t}</span>`).join('');
   const fuHtml=`<div class="fu-wrap"><span class="fu-tag fu-xi-tag">喜</span>${fuPills(A.fu.xi,'fu-xi')}</div><div class="fu-wrap"><span class="fu-tag fu-ji-tag">忌</span>${fuPills(A.fu.ji,'fu-ji')}</div>`;
-  // 格局用神、扶抑外格句的喜忌拼成"五行+十神+生克"式（如"喜水食伤，泄"）：五行取自 geUse.xiWx、
+  // 格局喜用、扶抑外格句的喜忌拼成"五行+十神+生克"式（如"喜水食伤，泄"）：五行取自 geUse.xiWx、
   // 十神类取自 geUse.xiCats（两数组在数据层已按位 zip），生克后缀复用扶抑用神 fu 已编译的
   // "十神类↔文本"（如 食伤↔"食伤，泄"）查得。外格（从旺、专旺等）xiCats 编译为空时，
   // 用现成真源 wxRoleOfDwx 由五行反推十神类，保证任何格局都带"十神+生克"
@@ -4220,7 +4308,7 @@ const dn=t=>{ if(!_D2A) return ''; let s=''; try{ s=(typeof t==='function')?t():
       <div class="sub-note">日主进退：${dayJinTui(BZ)}。</div>
       ${dn(()=>`日主 ${_D2B?_D2B.dayGan:''}（${_D2B?GAN_WX[_D2B.dayGan]:''}）：得令 ${_D2A.subLing.toFixed(1)} ＋ 得地 ${_D2A.subDi.toFixed(1)} ＋ 得势 ${_D2A.subShi.toFixed(1)} ＝ ${_D2A.score.toFixed(1)} 分 ${_D2A.strength}`)}
     </span></div>
-    <div class="an-row"><span class="an-k">格局用神</span><span class="an-v">${A.geName}${A.geGanLabel}${A.geOuter?` 〔外格〕${A.geOuterNote}`:''}${A.geOuter?'':'。'}清浊：<span class="lab-gold">${geQing}</span>，层次：<span class="ge-${A.geLevel.indexOf('成格')>=0?'cheng':A.geLevel.indexOf('破格')>=0?'po':'bian'}">${geLevel}</span>。喜${geXiRel}，忌${geJiRel}。${GE_BAI[A.geName]&&!A.geOuter&&!A.isZaGe?`<br><span class="sub-note">${GE_BAI[A.geName]}</span>`:''}${A.geOuterDoubt?`<br><span class="sub-note">${endDot(A.geOuterDoubt)}</span>`:''}${geLevelNote?`<br><span class="sub-note">${endDot(geLevelNote)}</span>`:''}${(A.geBreak&&A.geBreak.length)?`<br><span class="sub-note">破格与救应：${A.geBreak.map(b=>endDot(b.note)).join('。')}</span>`:''}${A.geXiang?`<br><span class="sub-note">相神：${A.geXiang.cats.join('、')}。${endDot(A.geXiang.why)}${A.geXiang.tou.length?('（透干 '+A.geXiang.tou.join('')+'）'):''}${A.geXiang.hurt?('　被伤之由：'+endDot(A.geXiang.hurt)):''}</span>`:''}${A.geSha.length?`<br><span class="sub-note">${endDot(A.geShaNote)}</span>`:''}${A.geZaGeNote?`<br><span class="sub-note">${endDot(A.geZaGeNote)}</span>`:''}${dn(()=>`${_D2A.geName}${_D2A.geOuter?'（外格）':''}，清浊${(_D2A.geQing||'').replace(/（.*?）/g,'')}，层次${_D2A.geLevel||''}；喜${_D2A.geUse.xi||'依格局而定'}，忌${_D2A.geUse.ji||'依格局而定'}`)}</span></div>
+    <div class="an-row"><span class="an-k">格局喜用</span><span class="an-v">${A.geName}${A.geGanLabel}${A.geOuter?` 〔外格〕${A.geOuterNote}`:''}${A.geOuter?'':'。'}清浊：<span class="lab-gold">${geQing}</span>，层次：<span class="ge-${A.geLevel.indexOf('成格')>=0?'cheng':A.geLevel.indexOf('破格')>=0?'po':'bian'}">${geLevel}</span>。喜${geXiRel}，忌${geJiRel}。${GE_BAI[A.geName]&&!A.geOuter&&!A.isZaGe?`<br><span class="sub-note">${GE_BAI[A.geName]}</span>`:''}${A.geOuterDoubt?`<br><span class="sub-note">${endDot(A.geOuterDoubt)}</span>`:''}${geLevelNote?`<br><span class="sub-note">${endDot(geLevelNote)}</span>`:''}${(A.geBreak&&A.geBreak.length)?`<br><span class="sub-note">破格与救应：${A.geBreak.map(b=>endDot(b.note)).join('。')}</span>`:''}${A.geXiang?`<br><span class="sub-note">相神：${A.geXiang.cats.join('、')}。${endDot(A.geXiang.why)}${A.geXiang.tou.length?('（透干 '+A.geXiang.tou.join('')+'）'):''}${A.geXiang.hurt?('　被伤之由：'+endDot(A.geXiang.hurt)):''}</span>`:''}${A.geSha.length?`<br><span class="sub-note">${endDot(A.geShaNote)}</span>`:''}${A.geZaGeNote?`<br><span class="sub-note">${endDot(A.geZaGeNote)}</span>`:''}${dn(()=>`${_D2A.geName}${_D2A.geOuter?'（外格）':''}，清浊为${(_D2A.geQing||'').replace(/（.*?）/g,'')}，层次为${_D2A.geLevel||''}；喜${_D2A.geUse.xi||'依格局而定'}，忌${_D2A.geUse.ji||'依格局而定'}`)}</span></div>
     <div class="an-row"><span class="an-k">扶抑用神</span><span class="an-v">${A.geOuter||A.isZaGe?(`外格（<b>${A.geOuter||A.geName}</b>）${A.isZaGe?'自立格局，不依月令取格':'从势而立'}，<b>不取常规扶抑法</b>；喜${geXiRel}，忌${geJiRel}。`):(fuHtml+'<div class="de-row"><span class="fu-de-tag">三得：</span>'+sanDeHtml+'</div>')}${dn(()=>{
       if(_D2A.geOuter||_D2A.isZaGe){
         /* 外格须补其顺势所取：取外格本格喜忌（geUse），类别注随对比盘日主五行判，与主盘同一部取法 */
@@ -4311,7 +4399,7 @@ function renderPalaces(BZ, A){
     : `三宫喜忌参半（喜 ${good} 处、忌 ${bad} 处），先天助力与牵制并存，取舍在于顺喜用而避忌神。`);
   const lv=String(A.geLevel||''), cheng=lv.indexOf('成格')>=0;
   const geLink = (bad>=2)
-      ? (cheng ? `格局虽已成，三宫却多落忌神，先天取向与格局用神不同调，成事须靠后天择向与行运扶用，不可恃格自安。`
+      ? (cheng ? `格局虽已成，三宫却多落忌神，先天取向与格局喜用不同调，成事须靠后天择向与行运扶喜用，不可恃格自安。`
                : `格局本有欠缺，三宫复多落忌神，须待岁运补起用神、制住忌神，不可强求速成。`)
     : (good>=2)
       ? (cheng ? `格局已成，三宫又多落喜用，先天与格局同向，用神得岁运引出则贵气可期。`
@@ -4426,12 +4514,12 @@ function yunAreaParts(lifeTrig, age){
 function kXi(t){ return `<span class="tip sha-ji">${t}</span>`; }
 function kJi(t){ return `<span class="tip sha-xiong">${t}</span>`; }
 function kMid(t){ return `<span class="tip sha-neutral">${t}</span>`; }
-/* 正格白话：格名之后跟一句大白话，使术语可自解（月令取格之八格加建禄、羊刃两说、月劫，共十二目）。
-   羊刃两说共用一套阳干刃支：禄前一辰说十干皆有刃、刃在禄前一辰，五阴干无刃说五阴干不立刃。
+/* 正格白话：格名之后跟一句大白话，使术语可自解（月令取格之八格加建禄、羊刃格、羊刃格之禄前一辰说、月劫，共十二目）。
+   羊刃两说共用一套阳干刃支：阳干月刃出羊刃格，五阴干不入五阴干无刃说，唯禄前一辰说立刃。
    外格与杂格另有 geOuterNote、geZaGeNote 自述其义，不入此表，免一处两说。 */
 const GE_BAI = {
+  '羊刃格': '羊刃为日主禄前一辰、气盛越分之位，主刚烈果决、性急敢为，过旺如无制则易刚愎冲动、招祸。',
   '羊刃格之禄前一辰说': '羊刃为日主禄前一辰、气盛越分之位，主刚烈果决、性急敢为，过旺如无制则易刚愎冲动、招祸。',
-  '羊刃格之五阴干无刃说': '羊刃为日主禄前一辰、气盛越分之位，主刚烈果决、性急敢为，过旺如无制则易刚愎冲动、招祸。',
   '建禄格': '日主得月令本气禄神，身强有根、精力充固。',
   '七杀格': '七杀为克身之官、性烈威重，成格则权威果决、能开创，无制则攻身太过。',
   '正官格': '正官为克身之正、性正循规，成格则端庄守法、有地位。',
@@ -4818,7 +4906,7 @@ function renderRemedy(BZ){
   const dwx=GAN_WX[BZ.dayGan];
   const favWx=[...(A.synthesis&&A.synthesis.xiWxEff&&A.synthesis.xiWxEff.length?A.synthesis.xiWxEff:(A.fu.xiWx||[]))];
   if(!favWx.length){
-    // 中和日主：扶抑不拘，取调候、通关、格局用神之五行作为补救参考
+    // 中和日主：扶抑不拘，取调候、通关、格局喜用之五行作为补救参考
     if(A.tiao&&A.tiao.xiWx&&A.tiao.xiWx.length) A.tiao.xiWx.forEach(w=>{ if(w&&!favWx.includes(w)) favWx.push(w); });
     if(A.tong&&A.tong.wx) favWx.push(A.tong.wx);
     if(A.geUse&&A.geUse.xiWx) A.geUse.xiWx.forEach(w=>{ if(w&&!favWx.includes(w)) favWx.push(w); });
@@ -5582,7 +5670,7 @@ function updateDetail(BZ = window.BZ, CTX = window.CTX){
 
 
 /* 各流派独立判喜忌：每派从自身方法论取喜用、忌神五行，不共用合成 xiWx/jiWx。
-   数据源均来自 getAnalysis 已算好的结构化字段：格局用神 geUse.xiWx/jiWx、调候 tiao.wx、病药 bingYao、扶抑 fu.xiWx/jiWx。 */
+   数据源均来自 getAnalysis 已算好的结构化字段：格局喜用 geUse.xiWx/jiWx、调候 tiao.wx、病药 bingYao、扶抑 fu.xiWx/jiWx。 */
 function keWxOf(w){ for(const k in WX_KE){ if(WX_KE[k]===w) return k; } return null; }
 function schoolXiJi(A, BZ){
   const dwx=GAN_WX[BZ.dayGan];
@@ -6030,7 +6118,7 @@ function renderHealthCard(BZ, ctx){
   const _zhiChong={'子':'午','午':'子','丑':'未','未':'丑','寅':'申','申':'寅','卯':'酉','酉':'卯','辰':'戌','戌':'辰','巳':'亥','亥':'巳'};
   // 食神与偏印是否真同宫（同一柱干或支并见）；仅同宫才可言“夺”，否则只是并见
   let _shouTongGong=false;
-  for(let _i=0;_i<4;_i++){ const _gt=shenCat(tenGod(BZ.dayGan,BZ.gans[_i])), _zt=shenCat(tenGod(BZ.dayGan, zhiMain(BZ.zhis[_i]))); if((_gt==='食神'||_zt==='食神')&&(_gt==='偏印'||_zt==='偏印')) _shouTongGong=true; }
+  for(let _i=0;_i<4;_i++){ const _gt=tenGod(BZ.dayGan,BZ.gans[_i]), _zt=tenGod(BZ.dayGan, zhiMain(BZ.zhis[_i])); if((_gt==='食神'||_zt==='食神')&&(_gt==='偏印'||_zt==='偏印')) _shouTongGong=true; }
   // 印根（生身之基，木）被财（金）所冲：如卯酉冲；此为本局寿元最相关之结构信号
   let _yinChong=false;
   for(let _i=0;_i<4;_i++)for(let _j=_i+1;_j<4;_j++){ const _zi=BZ.zhis[_i],_zj=BZ.zhis[_j],_wi=ZHI_WX[_zi],_wj=ZHI_WX[_zj]; if(((_wi==='木'&&_wj==='金')||(_wi==='金'&&_wj==='木'))&&_zhiChong[_zi]===_zj) _yinChong=true; }
@@ -6776,16 +6864,8 @@ function renderSchoolTable(A, BZ){
   ];
   const rows=P.map(p=>`<tr><td class="lbl">${p[0]}</td><td>${p[1]}</td><td>${p[2]}</td>`
     +`<td class="pm-gz">${show(p[3].xi)}</td><td class="pm-gz">${show(p[3].ji)}</td></tr>`).join('');
-  /* 共识与分歧：综合用神得几法共识、何法相左，取 synthesis 已算好的结构化字段 */
-  let cross='';
-  if(A.synthesis&&A.synthesis.primary){
-    cross=`首选用神“${A.synthesis.primary.wx}”得 ${A.synthesis.primary.methods.join('、')} 共识（${A.synthesis.primary.count} 法）`;
-    if(A.synthesis.secondary) cross+=`；次选“${A.synthesis.secondary.wx}”（${A.synthesis.secondary.methods.join('、')}）`;
-    cross+=A.synthesis.conflicts.length?( `；分歧在 ${A.synthesis.conflicts.map(c=>c.wx).join('、')}。${A.synthesis.conflicts.map(c=>c.ruling||'').join('')}`):'；诸法无明显冲突，主次分明、同向可用。';
-  } else cross='五法用神暂无明确共识，宜就原局细节斟酌。';
   return `<h4 class="det-h">五派对照视图</h4>`
     +`<div class="tbl-wrap"><table class="stab stab-school"><thead><tr><th>流派</th><th>立足点</th><th>对本命之判</th><th>本派喜</th><th>本派忌</th></tr></thead><tbody>${rows}</tbody></table></div>`
-    +`<div class="sub-note">${endDot('共识与分歧：'+cross)}</div>`
     +`<div class="sub-note">${endDot('五派各有所本、所见互有出入，同看方见全貌；喜忌取各自方法论所出，不共用合成喜忌，读盘时按所宗一派为准，余派作参照。')}</div>`;
 }
 
@@ -6807,8 +6887,8 @@ function buildSchoolsDeep(BZ, sel, selMeta){
   const fuXi=A.fu.xiCats||[], fuJi=A.fu.jiCats||[];
   const xiSet=new Set(fuXi), jiSet=new Set(fuJi);
   function tenCat(gz){ const g=tenGod(dg,gz[0]), z=tenGod(dg,zhiMain(gz[1])); let tag=[]; [g,z].forEach(t=>{const c=shenCat(t); if(xiSet.has(c))tag.push('喜');else if(jiSet.has(c))tag.push('忌');}); return {g,z,tag:tag.length?tag.join(''):'中'}; }
-  // 格局用神、忌神表述多为"动宾用途句"（食伤生财、官杀护财、比劫夺财、官杀制刃…）：
-  // 格局用神类集：数据层已编译为结构化字段（xiCats/jiCats），此处直接读取，不再解析用途句文本
+  // 格局喜用、忌神表述多为"动宾用途句"（食伤生财、官杀护财、比劫夺财、官杀制刃…）：
+  // 格局喜用类集：数据层已编译为结构化字段（xiCats/jiCats），此处直接读取，不再解析用途句文本
   const geUseXiCats=(A.geUse&&A.geUse.xiCats)||[];
   const geUseJiCats=(A.geUse&&A.geUse.jiCats)||[];
   // ---- 解说层数据源：把页面已算的“所选干支详情、与命局干支关系、所选干支间关系”提炼成可白话解说的结构化事实 ----
@@ -7194,8 +7274,8 @@ function buildSchoolsDeep(BZ, sel, selMeta){
     const v=geVect(s.gz), tag=geTag(v), up=upperOf(s); let x='';
     const ux=stripParen(A.geUse.xi)||'用神', uj=stripParen(A.geUse.ji)||'忌神';
     if(!up){
-      if(tag==='喜') x+=`${s.gz}引动格局用神${ux}，用神得力`+(baziAgeStage(curAge)==='child'?'、根基得养、宜顺护成长之机':'');
-      else if(tag==='忌'){ x+=`${s.gz}触及格局忌神${uj}，用神受扰、恐有破格之虞`; x+= F.mingRels.some(r=>/生|合/.test(r.rel))?'；然宫位有生合之救，破格有救、格成而带疾':'；救神不显，破格无救、宜守成避锋'; }
+      if(tag==='喜') x+=`${s.gz}引动格局喜用${ux}，喜用得力`+(baziAgeStage(curAge)==='child'?'、根基得养、宜顺护成长之机':'');
+      else if(tag==='忌'){ x+=`${s.gz}触及格局忌神${uj}，喜用受扰、恐有破格之虞`; x+= F.mingRels.some(r=>/生|合/.test(r.rel))?'；然宫位有生合之救，破格有救、格成而带疾':'；救神不显，破格无救、宜守成避锋'; }
       else if(tag==='mix') x+=`${s.gz}${(v.g==='喜')?'天干为用神而地支犯忌':'天干犯忌而地支为用神'}，格成而力半，用神得力处可进、忌神引动处宜防`;
       else x+=`${s.gz}与用神无大引动，仍以原局定调，宜守常勿妄动`;
     }else{
@@ -7372,8 +7452,8 @@ function buildSchoolsDeep(BZ, sel, selMeta){
         if(geUseXiCats.indexOf(zc)>=0 && xi.indexOf(zc)<0) xi.push(zc);
         if(geUseJiCats.indexOf(gc)>=0) ji.push(gc);
         if(geUseJiCats.indexOf(zc)>=0 && ji.indexOf(zc)<0) ji.push(zc);
-        if(tag==='喜'&&xi.length) return `${s.gz}引动格局用神${xi.join('、')}，${yr?'当年用神得力':'用神得力'}`;
-        if(tag==='忌'&&ji.length) return `${s.gz}引动忌神${ji.join('、')}，${yr?'当年用神受制、恐有破格之虞':'用神受扰、恐有破格之虞'}`;
+        if(tag==='喜'&&xi.length) return `${s.gz}引动格局喜用${xi.join('、')}，${yr?'当年喜用得力':'喜用得力'}`;
+        if(tag==='忌'&&ji.length) return `${s.gz}引动忌神${ji.join('、')}，${yr?'当年喜用受制、恐有破格之虞':'喜用受扰、恐有破格之虞'}`;
         if(tag==='mix') return `${s.gz}天干${g}（${gc}）、地支本气${z}（${zc}），一喜一忌、${yr?'当年喜忌相参':'喜忌相参'}`;
         return `${s.gz}与用神无涉，${yr?'当年平顺':'主调平顺'}`;
       }
@@ -7982,7 +8062,7 @@ function buildSchoolsDeep(BZ, sel, selMeta){
  * 设计要点：
  *  - 具体事件 = 五维叠加：宫位(被引动的柱) × 十神类(岁运干支相对于日主的十神) × 喜忌 × 引动方式 × 旺衰、年龄。
  *  - 单维度必泛；本引擎做"组合查表"，确定性、无 LLM、可复现。
- *  - 流派切片：opt.school 命中 EV_SCHOOL 时按各派视角（格局用神、盲派做功、调候寒暖、新派旺衰、病药偏枯）出词；
+ *  - 流派切片：opt.school 命中 EV_SCHOOL 时按各派视角（格局喜用、盲派做功、调候寒暖、新派旺衰、病药偏枯）出词；
  *    opt.forceTag 锁定本层喜忌标签，与页面 verdictOf 同源，避免共识判中而事件标利的脱钩。
  *  - 儿童与晚年同样按流派分化：EV_SCHOOL_CHILD / EV_SCHOOL_LATE 为年龄专用池，措辞随龄且随派而异。
  *  - 复用全局：bazi-data.js 的 tenGod / shenCat / getChangSheng / pairIn / tianGanHe / HIDE / GAN_WX /
@@ -8087,7 +8167,7 @@ const EV_BASE_LATE = {
 };
 
 /* ============ 3c. 五派专属事象字典（school-aware，消除“五派吐同一串”的硬伤） ============ */
-/* 设计：各派按自家视角（格局用神、盲派做功、调候寒暖、新派旺衰扶抑、病药偏枯）对同一十神类×喜忌给不同措辞。
+/* 设计：各派按自家视角（格局喜用、盲派做功、调候寒暖、新派旺衰扶抑、病药偏枯）对同一十神类×喜忌给不同措辞。
  *  - 十神派（子平格局派、盲派、新派）按 十神类×喜忌 取词；
  *  - 五行派（调候派、病药派）按 标签(_TAG) 取词（其判定本就走五行，与十神类无关）。
  * 成人（16–59）走本字典；儿童走 EV_SCHOOL_CHILD、晚年走 EV_SCHOOL_LATE（措辞随龄、五派分化）。 */

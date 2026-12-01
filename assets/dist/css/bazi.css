@@ -561,6 +561,16 @@ a.btn{display:inline-flex;align-items:center}
 
 #mod-base .bazi-table td:first-child{background:transparent}
 
+/* 排大运与排流年：大运横排十步，流年只出点选之运一组；cur 标当前运与点选之运 */
+.page-bazi .bz-dayun{table-layout:fixed;width:100%;margin-top:var(--sp-2)}
+.page-bazi .bz-dayun th,.page-bazi .bz-dayun td{padding:6px 4px;white-space:nowrap}
+.page-bazi .bz-dayun th:first-child,.page-bazi .bz-dayun td:first-child{width:5em}
+.page-bazi .bz-dayun th:not(:first-child),.page-bazi .bz-dayun td:not(:first-child){cursor:pointer}
+.page-bazi .bz-dayun .bz-dy-gz{font-size:15px;letter-spacing:1px}
+.page-bazi .bz-liunian th,.page-bazi .bz-liunian td{padding:6px 4px;white-space:nowrap}
+.page-bazi .bz-liunian th:first-child,.page-bazi .bz-liunian td:first-child{width:5em}
+#mod-base .bazi-table .cur{background:var(--bz-tint)}
+
 /* 兰台妙选命中表：照阴宅形法表 fs-mean-tbl 的三列长文表形制，13px 左起、通栏细线 */
 .page-bazi .bazi-lt-tbl{width:100%;border-collapse:collapse;margin-top:var(--sp-3);font-size:13px}
 .page-bazi .bazi-lt-tbl th,.page-bazi .bazi-lt-tbl td{border:1px solid var(--line);padding:6px 10px;text-align:left;background:transparent;vertical-align:top}

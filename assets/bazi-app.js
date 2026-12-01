@@ -1378,7 +1378,7 @@ function bzGeJuTip(){
   const ge=A.geOuter||A.geName||'普通格';
   const xi=(A.geUse&&A.geUse.xi)||'依格局而定', ji=(A.geUse&&A.geUse.ji)||'依格局而定';
   const lines=['格局以月令为纲，取月令藏干与日主之关系立格，格定而后喜忌有所依，为八字论命之骨干。',
-    `本命以${ge}立格${A.geGanLabel||''}，清浊${stripCat(A.geQing)}，层次${A.geLevel}。喜${xi}，忌${ji}。`];
+    `本命以${ge}立格${A.geGanLabel||''}，清浊为${stripCat(A.geQing)}，层次为${A.geLevel}。喜${xi}，忌${ji}。`];
   const note=stripCat(A.geLevelNote);
   if(note) lines.push(note);
   if(A.geOuterNote) lines.push(A.geOuterNote);
@@ -1426,7 +1426,7 @@ function baziMountAI(){
       `\n扶抑用神：喜（${A.fu.xi.join('、')}） 忌（${A.fu.ji.join('、')}）`+
       `\n调候用神：喜${A.tiao.zhiGan.join('、')}（五行属 ${(A.tiao.xiWx||[]).join('、')}），${A.tiao.power}`+
       (A.tong?`\n通关用神：${A.tong.wx}（${dedupChars(A.tong.gan)}）`:'')+
-      `\n格局：${A.geName}${A.geGanLabel}；格局用神：喜 ${A.geUse.xi}；忌 ${A.geUse.ji}`;
+      `\n格局：${A.geName}${A.geGanLabel}；格局喜用：喜 ${A.geUse.xi}；忌 ${A.geUse.ji}`;
   }catch(e){ analysis=''; }
   let life='', remedy='';
   try{ const A=getAnalysis(BZ);
