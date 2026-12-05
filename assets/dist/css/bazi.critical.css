@@ -764,7 +764,7 @@ body:where(.bz-root):not(.mode-date):not(.mode-lunar) #birthGroup{display:none}
 
 .page-bazi table.stab td.nowrap{width:auto;white-space:normal}
 
-.rel.zheng,.rel.long{white-space:normal;word-break:break-word;overflow-wrap:anywhere;flex:1 1 100%;max-width:100%;text-align:left}
+.rel.zheng,.rel.long{white-space:normal;word-break:break-word;overflow-wrap:anywhere;flex:0 1 auto;max-width:100%;text-align:left}
 }
 
 .wrap.page-bazi{max-width:1080px;margin:0 auto;padding:0 var(--sp-2)}
@@ -796,6 +796,8 @@ body:where(.bz-root){max-width:none;margin:0;padding:0}
 
 .page-bazi details.fld .fld-body{padding:var(--sp-1) var(--sp-2)}
 }
+
+.page-bazi .xj-file-note{display:none;flex:1 1 100%;font-size:12px;line-height:1.5;margin-top:4px;color:var(--green)}
 
 .page-bazi .bazi-top{display:flex;flex-wrap:wrap;align-items:flex-end}
 

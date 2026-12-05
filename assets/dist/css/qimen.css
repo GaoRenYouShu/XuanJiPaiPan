@@ -142,13 +142,13 @@ input[type="text"].dt-input,input[type="time"],input[data-time]{text-align:cente
 
 .dt-modal > .close{top:6px;right:var(--sp-3);width:22px;height:22px;font-size:19px;line-height:22px;text-align:center}
 
-.dt-modal > .close:hover{background:var(--tk-tint,var(--gold-bg));color:var(--tk-ink,var(--ink))}
+.dt-modal > .close:hover{background:var(--tk-tint);color:var(--tk-ink)}
 
 .dt-head{display:flex;align-items:center;justify-content:center;gap:var(--sp-1);margin-bottom:var(--sp-2);flex-wrap:nowrap}
 
 .dt-head button{position:relative;background:none;border:0;border-radius:0;width:26px;height:26px;padding:0;font-size:16px;line-height:1;cursor:pointer;font-family:inherit;flex:0 0 auto;color:var(--ink2);transition:background .15s,color .15s}
 
-.dt-head button:hover{background:var(--tk-tint,var(--gold-bg));color:var(--tk,var(--gold))}
+.dt-head button:hover{background:var(--tk-tint);color:var(--tk)}
 
 .dt-head button[data-act="y-"]{margin-right:auto}
 
@@ -158,9 +158,9 @@ input[type="text"].dt-input,input[type="time"],input[data-time]{text-align:cente
 
 .dt-year::-webkit-outer-spin-button,.dt-year::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 
-.dt-year:focus,.dt-month:focus{outline:none;box-shadow:none;border-color:var(--tk,var(--gold))}
+.dt-modal .dt-year:focus,.dt-modal .dt-month:focus{outline:none;box-shadow:none;border-color:var(--tk)}
 
-.dt-head button:hover::after{content:attr(data-tip);position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:var(--sp-1);padding:var(--sp-1) var(--sp-2);background:var(--tk,var(--gold));color:#fff;font-size:12px;font-weight:400;line-height:1.5;white-space:nowrap;z-index:5;pointer-events:none;border-radius:0}
+.dt-head button:hover::after{content:attr(data-tip);position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:var(--sp-1);padding:var(--sp-1) var(--sp-2);background:var(--tk);color:#fff;font-size:12px;font-weight:400;line-height:1.5;white-space:nowrap;z-index:5;pointer-events:none;border-radius:0}
 
 .dt-month{width:auto;min-width:64px;height:26px;padding:0 var(--sp-1);border:1px solid var(--line);border-radius:0;font-size:13px;font-weight:400;font-family:inherit;background:var(--card);color:var(--ink);flex:0 0 auto;cursor:pointer;text-align:center}
 
@@ -174,7 +174,7 @@ input[type="text"].dt-input,input[type="time"],input[data-time]{text-align:cente
 
 .dt-cell{background:none;border:0;border-radius:0;min-height:36px;display:flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer}
 
-.dt-cell:hover{background:var(--tk-tint,var(--gold-bg))}
+.dt-cell:hover{background:var(--tk-tint)}
 
 .dt-cell.empty,.dt-cell.empty:hover{background:none;border:0;cursor:default}
 
@@ -184,7 +184,7 @@ input[type="text"].dt-input,input[type="time"],input[data-time]{text-align:cente
 
 .dt-time{display:flex;gap:var(--sp-2);max-height:300px}
 
-.dt-col{flex:1;overflow:auto;max-height:300px;border:1px solid var(--line);border-radius:0;background:var(--tk-tint,var(--gold-bg))}
+.dt-col{flex:1;overflow:auto;max-height:300px;border:1px solid var(--line);border-radius:0;background:var(--tk-tint)}
 
 .dt-col::-webkit-scrollbar{width:6px}
 
@@ -192,7 +192,7 @@ input[type="text"].dt-input,input[type="time"],input[data-time]{text-align:cente
 
 .dt-opt{text-align:center;padding:var(--sp-2) 0;font-size:13px;cursor:pointer;border-bottom:1px solid var(--line)}
 
-.dt-opt:hover{background:var(--gold);color:var(--nav)}
+.dt-opt:hover{background:var(--tk);color:#fff}
 
 .dt-opt.on{background:var(--red);color:#fff}
 

@@ -337,6 +337,11 @@
           return chars.indexOf(c.z) >= 0;
         });
       };
+      // 财星入库须落财星本墓库（金库丑、木库未、水库辰、火库戌），不得见辰戌丑未即算
+      if (rules.caiKu) {
+        const ck = ctx.A && ctx.A.muku && ctx.A.muku.caiKuZhi;
+        if (!ck || (ctx.BZ.zhis || []).indexOf(ck) < 0) return false;
+      }
       for (const k in rules.zhi || {}) { if (!_zhiHit(k, rules.zhi[k])) return false; }
       for (const k in rules.nofzhi || {}) { if (_zhiHit(k, rules.nofzhi[k])) return false; }
       if (rules.strong && !rules.strong.includes(ctx.strength)) return false;
@@ -813,7 +818,7 @@
    }});
     P('官星遇劫','官星喜用被比劫所克，名位受阻、仕途多阻。职场上司权位被同辈分夺、晋升遭同事竞争拆台，男命官星为子女星、比劫克官主为子女操劳或子息缘薄。',
   {cn:{'官杀':1,'比劫':1},en:{'比劫':'有力'},xj:{'官杀':'喜'}},
-  {career:'官星被比劫分夺，职场晋升遭同辈竞争、同事拆台，名位易受阻，宜独当一面、防被分功，或以财通关养官。',
+  {career:'官星被比劫分夺，职场晋升遭同辈竞争、同事拆台，名位易受阻，宜独当一面、防被分利，或以财通关养官。',
    describe(ctx){
      const GP=ctx.godPos||function(){return{gan:[],zhi:[],full:[]};};
      const go=GP('官杀'), gb=GP('比劫');
@@ -823,15 +828,15 @@
      const parts=[];
      parts.push('官星为喜用却被比劫所克，名位受阻、仕途多阻。');
      parts.push(adj
-       ? '官比贴邻或同柱相克，分夺之势最明，晋升遭同辈竞争、易被分功拆台。'
+       ? '官比贴邻或同柱相克，分夺之势最明，晋升遭同辈竞争、易被分利拆台。'
        : '官星受比劫分耗，名位渐被侵蚀、须防同辈摊薄。');
      if(ctx.isMale) parts.push('男命官星兼为子女星，比劫克官或主为子嗣操劳、子息缘薄。');
-     parts.push('宜独当一面防分功，或财通关（劫生财、财生官）、印化比劫以护官，行运喜官杀旺乡养官。');
+     parts.push('宜独当一面防分利，或财通关（劫生财、财生官）、印化比劫以护官，行运喜官杀旺乡养官。');
      return parts.join('');
    }});
     P('官杀克身','官杀过旺克制日主，压力繁重、身弱难任、志大才疏。责任压身、有小人官非之虞。',
   {cn:{'官杀':1},en:{'官杀':'旺'},strong:['弱']},
-  {career:'官杀过旺克身，事业责任压力繁重、身弱难任、易志大才疏，宜靠印星、贵人平台化压，或借团队比劫扛压。',
+  {career:'官杀过旺克身，事业责任压力繁重、身弱难任、易志大才疏，宜靠印星、贵人与组织化压，或借团队比劫扛压。',
    describe(ctx){
      const P=ctx.posCells||[]; const GP=ctx.godPos||function(){return{gan:[],zhi:[],full:[]};};
      const go=GP('官杀');
@@ -1001,7 +1006,7 @@
              ? '财旺而身弱不任重财，比劫帮身克财、去忌存身，合伙担财、借同辈之力挡财耗，反主守住财；行比劫乡更佳。'
              : (maxKey==='guan'
                ? '官杀旺而身弱，比劫帮身敌官杀、分担重压，如兄弟撑腰替身抗压、化压为任，宜靠团队、合伙共担责任。'
-               : '食伤旺而身弱，比劫帮身担泄、补其耗损，点子才艺得同辈补力落地，宜结对合伙、互为表里。'));
+               : '食伤旺而身弱，比劫帮身担泄、补其耗损，点子才艺得同辈补力落实，宜结对合伙、互为表里。'));
          } else {
            parts.push('身弱得比劫之助、同辈合伙得力，宜借兄弟朋友之力扛担共进。');
          }
@@ -1091,7 +1096,7 @@
      return parts.join('');
    }});
     P('食伤泄秀','身强而食伤泄秀，才华外露、聪明显达，主文秀。',{cn:{'食伤':1},strong:['强']},{career:'身强食伤泄秀，才华外露、表达与产品力出众，宜靠专业、表达、创作显达，主文秀之才。'});
-    P('食伤泄秀','身弱而食伤过旺泄身，气泄外倾、耗损精气，志大才疏。',{cn:{'食伤':1},strong:['弱'],en:{'食伤':'旺'}},{career:'身弱食伤过度泄身，点子多而执行力不及、志大才疏，宜聚焦单点少发散、借平台补身。'});
+    P('食伤泄秀','身弱而食伤过旺泄身，气泄外倾、耗损精气，志大才疏。',{cn:{'食伤':1},strong:['弱'],en:{'食伤':'旺'}},{career:'身弱食伤过度泄身，点子多而执行力不及、志大才疏，宜聚焦单点少发散、借组织补身。'});
     P('枭神夺食','偏印克夺食神（食为喜用），食神为用被夺，财源切断、才思郁结。',
       {g:{'偏印':1,'食神':1},en:{'偏印':'有力'},xj:{'食伤':'喜'}},
       {career:'枭印夺食而食伤为喜用，好产品、好点子被打压、财缘受损、施展受抑，宜寻破局、以财制枭或通比劫泄枭。',
@@ -1122,7 +1127,7 @@
   (function(){ const t=REL.tenCombo.DATAS, P=(name,say,need,themes)=>t.push({name,say,need,...(themes||{})});
     P('印绶生身','印星生身，身弱得生、贵荫扶持、学业有利。',
   {cn:{'印星':1},en:{'印星':'有气'},strong:['弱'],xj:{'印星':'喜'}},
-  {career:'印星生身，身弱得依托，靠学历、师承、贵人平台扶持，事业根基稳、利稳扎稳打取位，宜文职、学术、管理以资历立身。',
+  {career:'印星生身，身弱得依托，靠学历、师承、贵人与组织扶持，事业根基稳、利稳扎稳打取位，宜文职、学术、管理以资历立身。',
    describe(ctx){
      const GP=ctx.godPos||function(){return{gan:[],zhi:[],full:[]};};
      const gy=GP('印星'), gc=GP('财星');
@@ -1139,7 +1144,7 @@
      parts.push('宜文职、教育、学术、管理以资历取位，品性仁厚。');
      return parts.join('');
    }});
-    P('印多夺食','印星过旺克尽食伤，泄秀无门、才华受压、子息妨。印主思想规范、食伤主才华表达，印旺克食则想法多而难落地、被长辈传统观念过度束缚、行动力弱，才华使不出来、怀才不遇。',
+    P('印多夺食','印星过旺克尽食伤，泄秀无门、才华受压、子息妨。印主思想规范、食伤主才华表达，印旺克食则想法多而难落实、被长辈传统观念过度束缚、行动力弱，才华使不出来、怀才不遇。',
   {cn:{'印星':1,'食伤':1},en:{'印星':'旺'}},
   {career:'印旺克食伤，僵守套路压抑创新，产品、表达被规约框死、施展无门，想法多行动少，宜破格求变、借比劫泄印或财星制印。',
    describe(ctx){
@@ -1151,7 +1156,7 @@
      const parts=[];
      parts.push('印星过旺克食伤、泄秀无门、才华受压、子息妨。');
      parts.push((sameCol.length||xiaoTie.length)
-       ? ('印食同柱（' + (sameCol.join('、')||xiaoTie.join('、')) + '）紧贴相克，才华受压最甚、想法难落地。')
+       ? ('印食同柱（' + (sameCol.join('、')||xiaoTie.join('、')) + '）紧贴相克，才华受压最甚、想法难落实。')
        : '印食隔柱，克伤之力稍缓、尚可周旋。');
      if(xiaoTie.length) parts.push('偏印（枭神）克食尤烈，思维偏执、易钻牛角尖。');
      if(ctx.isMale===false) parts.push('女命食伤为子女星，印旺夺食主子女缘薄或生育难。');
@@ -1160,7 +1165,7 @@
    }});
     P('偏印孤克','偏印为忌而独自当旺，心性孤僻、多学少成、伤亲妨子。',
   {g:{'偏印':1},cn:{'食伤':0},xj:{'印星':'忌'},en:{'印星':'有力'}},
-  {career:'偏印旺而忌，钻牛角尖、多学少成，事业易孤军偏行、难落地成事，宜合群收心、聚焦产出，行财运制印可缓。',
+  {career:'偏印旺而忌，钻牛角尖、多学少成，事业易孤军偏行、难落实成事，宜合群收心、聚焦产出，行财运制印可缓。',
    describe(ctx){
      const GP=ctx.godPos||function(){return{gan:[],zhi:[],full:[]};};
      const gp=GP('偏印');
@@ -1242,9 +1247,9 @@
     P('财透比劫难聚','财星透干而比劫在侧，财露招争、难以积蓄，宜财星藏库、守财防分，行运喜官杀制劫护财。',
       {pos:{'财星':['年干','月干','时干']},xj:{'财星':'喜'},cn:{'比劫':1}},
       {career:'财星透干、暗露于众而比劫争之，财难聚、易被同辈分夺，宜藏财守库，行运喜官杀制劫。'});
-    P('财星入库待冲','财星坐库（辰戌丑未），财藏有库、待冲乃发；不逢冲刑则库门常闭、财不易显，逢岁运冲开方有大财。',
-      {zhi:{'财星':'辰戌丑未'},xj:{'财星':'喜'},strong:['强','中']},
-      {career:'财星坐墓库，财藏于库、非冲不发；库门得冲方开、财源乃显，宜待岁运冲库之机，勿强求急取。'});
+    P('财星入库待冲','财星坐本墓库（金库丑、木库未、水库辰、火库戌），财藏有库、待冲乃发；不逢冲刑则库门常闭、财不易显，逢岁运冲开方有大财。',
+      {caiKu:true,xj:{'财星':'喜'},strong:['强','中']},
+      {career:'财星坐本墓库，财藏于库、非冲不发；库门得冲方开、财源乃显，宜待岁运冲库之机，勿强求急取。'});
     P('无食伤财孤','无食伤生财，财星无源、财路单一，富难大增，宜惜财守成，行运见食伤方开财源。',
       {cn:{'财星':1},none:{'食伤':0}},
       {career:'命局无食伤，财星乏生扶之源、财路单一，增长有限，宜守成积累，行运逢食伤始开财源。'});
@@ -1346,10 +1351,10 @@
       {pos:{'财星':'月柱'},xj:{'财星':'喜'}},
       {career:'财星临月令得令，求财得势、财运根基稳，主富。',cats:['career']});
     P('财官印三奇','财官印三奇俱全而身旺，财养官、官生印、印护身，富贵双全、事业根基深厚。',
-      {cn:{'财星':1,'官杀':1,'印星':1},strong:['强']},
+      {cn:{'财星':1,'官杀':1,'印星':1},strong:['强'],xj:{'财星':'喜','官杀':'喜','印星':'喜'}},
       {career:'财官印三奇俱全而身旺，财养官、官生印、印护身，富贵双全、事业根基深厚。',cats:['career']});
     P('食伤生财再生官','食伤生财、财再生官，才华创富、富而求贵，事业成就层次高，利经营而后掌权。',
-      {cn:{'食伤':1,'财星':1,'官杀':1},strong:['强']},
+      {cn:{'食伤':1,'财星':1,'官杀':1},strong:['强'],xj:{'食伤':'喜','财星':'喜','官杀':'喜'}},
       {career:'食伤生财、财再生官，才华创富、富而求贵，事业成就层次高，利经营而后掌权。',cats:['career']});
     P('偏财喜用善投资','偏财为喜用而身强可任，利投资副业、经营灵活取财，善于把握机遇得意外之财。',
       {g:{'偏财':1},xj:{'财星':'喜'},strong:['强']},
@@ -1428,9 +1433,9 @@
     P('正印为喜仁慈','正印为喜用，心性仁慈聪慧、重情重学、待人宽厚，宜文教学术之途。',
       {g:{'正印':1},xj:{'印星':'喜'}},
       {health:'正印为喜用，心性仁慈聪慧、重情重学、待人宽厚，宜文教学术之途。',cats:['health']});
-    P('印旺身强思虑重','印星旺而身强，心思细密、思虑偏多、易想多做少，宜以食伤泄秀、多实践落地。',
+    P('印旺身强思虑重','印星旺而身强，心思细密、思虑偏多、易想多做少，宜以食伤泄秀、多实践落实。',
       {en:{'印星':'旺'},strong:['强']},
-      {health:'印星旺而身强，心思细密、思虑偏多、易想多做少，宜以食伤泄秀、多实践落地。',cats:['health']});
+      {health:'印星旺而身强，心思细密、思虑偏多、易想多做少，宜以食伤泄秀、多实践落实。',cats:['health']});
     P('食神为喜宽厚','食神为喜用而旺，心性宽厚随和、乐天知命、有口福，宜技艺文教之途。',
       {g:{'食神':1},en:{'食伤':'旺'},xj:{'食伤':'喜'}},
       {health:'食神为喜用而旺，心性宽厚随和、乐天知命、有口福，宜技艺文教之途。',cats:['health']});
@@ -1840,36 +1845,44 @@
       const yGod = tenGod(dg, gans[0]), yGodWx = godToWx(yGod);
       const _ygc = godClass(yGod);
       const _yXi = isXi(yGodWx), _yJi = isJi(yGodWx);
+      /* 六亲财星三判（通用，不按盘改口径）：
+         财为喜用 → 祖荫、父资可依；
+         财旺为忌 → 祖业有财业，然财为忌，得之受其累；
+         财弱或无 → 祖业薄或平淡，须白手积累。
+         年月柱为祖辈、父母宫，财星为父与祖业之象，先看有无透藏旺衰，再判喜忌。 */
+      const _caiN=(C('正财')||0)+(C('偏财')||0), _caiWang=_caiN>=2;
       const caiFatherRaw = gans.filter(g => tenGod(dg, g) === '偏财');
       const fatherXi = isXi(wealthWx);
       const fatherNote = caiFatherRaw.length
-        ? ('偏财（父）透' + dedupChars(caiFatherRaw) + (fatherXi ? '，父可助财、可得父辈资力' : '，父缘虽明但偏财非喜，父耗财或不宜靠父资') + '。')
-        : '偏财（父）不透，父缘看支' + (fatherXi ? '，父星为喜、支中有则可得助' : '，父星非喜、不宜依赖父资') + '。';
+        ? ('偏财（父）透' + dedupChars(caiFatherRaw) + (fatherXi ? '，父可助财、可得父辈资力' : (_caiWang ? '，父辈有财业，然偏财为忌，得父资亦受其累' : '，父缘虽明但偏财非喜，父耗财或不宜靠父资')) + '。')
+        : '偏财（父）不透，父缘看支' + (fatherXi ? '，父星为喜、支中有则可得助' : (_caiWang ? '，父星非喜而财旺，父辈有财业但得之受累' : '，父星非喜、不宜依赖父资')) + '。';
       // 年柱天干：先喜忌后意义（喜用按类给根基人脉落点；忌神、无涉直说，不粉饰）
       let s10 = '年柱天干' + yGod + '，' + (_yXi ? '为<span class="tip sha-ji">喜用</span>' : _yJi ? '为<span class="tip sha-xiong">忌神</span>' : '与喜忌无涉')
         + '，' + (_yXi
           ? (_ygc === '财星' ? '父辈资力与祖荫人脉俱可依托、凭才艺技艺亦可自立进取'
             : _ygc === '比劫' ? '同辈人脉为早年之基、事业多赖同侪往来'
-            : _ygc === '官杀' ? '家声清正、长辈提携与平台之资可依'
+            : _ygc === '官杀' ? '家声清正、长辈提携与行业之资可依'
             : _ygc === '印星' ? '家学荫庇、长辈人脉为早年之助'
             : _ygc === '食伤' ? '凭才艺自立、人脉由技艺而结'
             : '早年多得助力')
-          : _yJi ? '祖业薄、早年多磨、须白手自立'
+          : _yJi ? (_ygc === '官杀' && _caiWang ? '祖业有财业，然财为忌，早年得财亦受其累、家业压力重于助力'
+            : _ygc === '财星' && _caiWang ? '父辈资力有财业，然财为忌，得父资亦受其累'
+            : '祖业薄、早年多磨、须白手自立')
           : '祖业平淡、宜白手积累')
         + '；' + fatherNote;
       // 月干：先喜忌后意义（忌神直说其弊，禁先扬后抑式补救）
       const _mGod = tenGod(dg, gans[1]), _mgc = godClass(_mGod), _mWx = godToWx(_mGod);
       const _mXi = isXi(_mWx), _mJi = isJi(_mWx);
       const _mAspect = _mgc === '比劫' ? '同业往来密切、伙伴协作与竞合并见'
-        : _mgc === '官杀' ? '青年即入竞争之场、职场约束与平台机遇并见'
-        : _mgc === '印星' ? '得长辈提携与平台荫庇、青年事业有依'
+        : _mgc === '官杀' ? '青年即入竞争之场、职场约束与行业机遇并见'
+        : _mgc === '印星' ? '得长辈提携与行业荫庇、青年事业有依'
         : _mgc === '财星' ? '青年即营财置业、财路早开'
         : _mgc === '食伤' ? '以才艺社交立身、青年名望渐起'
         : '';
       if (_mAspect) s10 += '月干' + _mGod + '，' + (_mXi ? '为<span class="tip sha-ji">喜用</span>' : _mJi ? '为<span class="tip sha-xiong">忌神</span>' : '与喜忌无涉') + '，'
         + (_mXi ? _mAspect + '、助力实在'
           : _mJi ? (_mgc === '印星' ? '依赖长辈过甚、易受牵制，青年事业有依而自主不足'
-            : _mgc === '财星' ? '求财反耗、为财所累，青年营财宜谨慎'
+            : _mgc === '财星' ? (_caiWang ? '父辈经营有财，然财为忌，青年营财易受家业牵累、因财起争' : '求财反耗、为财所累，青年营财宜谨慎')
             : _mgc === '食伤' ? '恃才易招是非，才艺宜收敛'
             : '竞争压力更大，职场须耐压')
           : _mAspect + '、平常处之')
@@ -2041,13 +2054,8 @@ window.wxRoleOfDwx = function(dwx, wx){
  * 【年龄门控顶层设计】全站共享：各流派解读运势、格局、人生议题、运势曲线等
  *   一切命理解读、叙事模块在落具体措辞前，都应先按命主年龄自适应。
  *   纯函数、无运行时状态；渲染循环里的“当前步年龄”由调用方自行持有并传入。
+ *   档位只有两档，判法唯一在 bazi-data.js 的 baziAgeBand：未满十八岁为未成年档，满十八岁为成年档。
  */
-const AGE_RULES = { INFANT:7, CHILD:16, YOUTH:24, SENIOR:60 };
-
-function baziAgeStage(age){ if(age==null) return null; if(age<AGE_RULES.CHILD) return 'child'; if(age<AGE_RULES.YOUTH) return 'youth'; if(age<AGE_RULES.SENIOR) return 'adult'; return 'late'; }
-
-// 幼儿细分档（<7）：门控判定仍按 child 走（儿童不述成人事），但应事、收尾文案层需更幼语境（2 岁不谈考试课业）
-function baziInfant(age){ return age!=null && age<AGE_RULES.INFANT; }
 
 // 从 selMeta.period 解析该步年龄：流年"（N岁）"→ 大运"N–M岁"→ 兜底"N岁"
 function baziStepAge(m){
@@ -2061,65 +2069,33 @@ function baziStepAge(m){
 
 /* ============================================================
  * 【年龄门控】全站唯一体系（唯一入口，禁止各模块自行实现年龄判断）
- *   档位：baziAgeStage(age) → child(<16) / youth(16–23) / adult(24–59) / late(>=60)
+ *   档位：baziAgeBand(age) → minor（未满十八岁）/ adult（满十八岁），判法在 bazi-data.js
  *   能力：
- *，ageCardNote(area, age)          领域卡片导语（child / youth / late 全覆盖）
- *，ageAdaptText(area, text, age)   单文本改写：含 drop 词之整句删除 + 词级替换
- *，ageGateEvents(events, age)      事件词数组过滤
+ *，ageCardNote(area, age)          领域卡片导语，只未成年档出
+ *，ageAdaptText(area, text, age)   单文本改写：含删词之整句删除，另作词级替换，只未成年档改
+ *，ageGateEvents(events, age)      事件词数组过滤，只未成年档过滤
  *，baziAgeCardNote / baziAgeAdapt  同义别名（见 ageCardNote / ageAdaptText）
- *   词表 AGE_WORD：drop（句级删除词，按档位）/ replace（词级替换，按档位）
+ *   词表 AGE_WORD 只列未成年档一套，成年档一律不改写。
  *   所有解读、叙事模块一律调用本体系。
  * ============================================================ */
 const AGE_WORD = {
-  drop: {
-    infant: ['考试','升学','评级','名次','功名','纪律','课业','学业','师长','考公','晋升','就业','置业','购房','婚恋','情缘','配偶','职场','事业','创业','投资','信贷','合伙','上司','夫星','妻星','成家','择偶','姻缘','婚期'],
-    child: ['置业','购房','安家','添丁','孕育','婚恋','情缘','夫妻','配偶','晋升','岗位调动','考公','经商','投资','信贷','担保','合伙','职场','上司','权贵','夫星','妻星','成家','择偶','婚配','姻缘','婚期'],
-    late:  ['晋升','考公','置业','购房','安家','添丁','孕育','婚恋','情缘','桃花','夫妻','配偶','经商','投资','岗位','权贵','夫星','成家','择偶','婚配','姻缘','婚期','恋爱']
-  },
-  replace: {
-    infant: {'事业心':'上进心','事业':'成长','谋事':'成长','学业与事业':'成长'},
-    child: {'事业心':'上进心','事业':'学业','谋事':'课业','创业':'自主尝试','职场':'校园','子女':'手足玩伴','婚姻':'情缘','晚年':'年长之后','中年':'成年之后'},
-    youth: {'事业':'学业与事业'},
-    late:  {}
-  }
+  drop: ['置业','购房','安家','添丁','孕育','婚恋','情缘','夫妻','配偶','晋升','岗位调动','考公','经商','投资','信贷','担保','合伙','职场','上司','权贵','夫星','妻星','成家','择偶','婚配','姻缘','婚期'],
+  replace: {'事业心':'上进心','事业':'学业','谋事':'课业','创业':'自主尝试','职场':'校园','子女':'手足玩伴','婚姻':'情缘','晚年':'年长之后','中年':'成年之后'}
 };
 
 function ageCardNote(area, age){
-  const st = baziAgeStage(age); if(st==null || st==='adult') return '';
+  if(age==null || baziAgeBand(age)==='adult') return '';
   const A = age+'岁';
-  if(baziInfant(age)){
-    if(area==='事业财运') return '命主现年'+A+'，尚在幼年。以下本为一生事业财运之禀赋，当下只作健康发育、启蒙养正与家庭助力看，成年后方逐步兑现。';
-    if(area==='婚姻感情') return '命主现年'+A+'，尚在幼年。以下姻缘禀赋只作先天倾向看，不作现实婚配论。';
-    if(area==='家庭子女') return '命主现年'+A+'，子女宫之象当下只作长辈照拂、健康养护看，育儿之论待其成年后再启。';
-    if(area==='性格健康') return '命主现年'+A+'，体质随发育而变，以下宜作先天倾向与养护重点看，不作定论。';
-    return '';
-  }
-  if(st==='child'){
-    if(area==='事业财运') return '命主现年'+A+'，尚在就学之龄。以下本为一生事业财运之禀赋，当下宜作才性、学业取向与家庭助力看，成年后方逐步兑现。';
-    if(area==='婚姻感情') return '命主现年'+A+'，未及婚龄。以下姻缘禀赋只作先天倾向看，不作现实婚配论。';
-    if(area==='家庭子女') return '命主现年'+A+'，子女宫之象当下只作手足、玩伴与家中排行看，育儿之论待其成年后再启。';
-    if(area==='性格健康') return '命主现年'+A+'，性格尚在塑形、体质随发育而变，以下宜作先天倾向与养护重点看，不作定论。';
-    return '';
-  }
-  if(st==='youth'){
-    if(area==='事业财运') return '命主现年'+A+'，正值学业与初入社会之交，以下事业之象宜先落在专业选择与起步方向上。';
-    if(area==='婚姻感情') return '命主现年'+A+'，情缘初动之期，以下宜作择偶取向看，成家应期须以行运再定。';
-    if(area==='家庭子女') return '命主现年'+A+'，子女之论尚早，当下宜作与父母、手足之关系看。';
-    return '';
-  }
-  // late（>=60）：晚年领域导语
-  if(area==='婚姻感情') return '命主现年'+A+'，婚姻已成、缘法已定，以下只作相守之道与晚年情谊看。';
-  if(area==='事业财运') return '命主现年'+A+'，事业已入收束之期，以下宜作守成、余热与家业传承看。';
-  if(area==='家庭子女') return '命主现年'+A+'，子女已成家立业，以下宜作子女孙辈、家宅安养看。';
-  if(area==='性格健康') return '命主现年'+A+'，体质渐衰，以下宜作颐养、防病与调护重点看。';
+  if(area==='事业财运') return '命主现年'+A+'，未满十八岁。以下本为一生事业财运之禀赋，当下宜作才性、学业取向与家庭助力看，成年后方逐步兑现。';
+  if(area==='婚姻感情') return '命主现年'+A+'，未满十八岁。以下姻缘禀赋只作先天倾向看，不作现实婚配论。';
+  if(area==='家庭子女') return '命主现年'+A+'，未满十八岁。子女宫之象当下只作手足、玩伴与家中排行看，育儿之论待其成年后再启。';
+  if(area==='性格健康') return '命主现年'+A+'，性格尚在塑形、体质随发育而变，以下宜作先天倾向与养护重点看，不作定论。';
   return '';
 }
 
 function ageAdaptText(area, text, age){
-  if(age==null) return text;
-  const st = baziAgeStage(age); if(!st || st==='adult') return text;
-  const isInf = baziInfant(age);
-  const drop = (isInf?AGE_WORD.drop.infant:AGE_WORD.drop[st]) || [];
+  if(age==null || baziAgeBand(age)==='adult') return text;
+  const drop = AGE_WORD.drop;
   let out = String(text);
   if(drop.length){
     // 按句段切（每段=非。；连续字符 + 可选一个句尾标点），含 drop 词的整段删；
@@ -2130,15 +2106,15 @@ function ageAdaptText(area, text, age){
       out = segs.filter(s => !dropRe.test(s)).join('');
     }
   }
-  const repl = (isInf?AGE_WORD.replace.infant:AGE_WORD.replace[st]) || {};
+  const repl = AGE_WORD.replace;
   Object.keys(repl).forEach(k => { if(out.indexOf(k)>=0) out = out.split(k).join(repl[k]); });
   return out;
 }
 
 function ageGateEvents(events, age){
   if(age==null || !events) return events;
-  const st = baziAgeStage(age); if(!st || st==='adult') return events;
-  const drop = (baziInfant(age)?AGE_WORD.drop.infant:AGE_WORD.drop[st]) || [];
+  if(baziAgeBand(age)==='adult') return events;
+  const drop = AGE_WORD.drop;
   if(!drop.length) return events;
   return events.filter(e => !drop.some(k => e.indexOf(k)>=0));
 }
@@ -2154,26 +2130,6 @@ function baziAgeCardNote(area, age){ return ageCardNote(area, age); }
 
 /* 领域结论按年龄自适应改写（同义别名，见 ageAdaptText） */
 function baziAgeAdapt(area, text, age){ return ageAdaptText(area, text, age); }
-
-const SCORE_BASE = 50;
-
-const SCORE_MIN  = 0;
-
-const SCORE_MAX  = 100;
-
-function clampScore(x){ return Math.max(SCORE_MIN, Math.min(SCORE_MAX, Math.round(x))); }
-
-// 综合运势权重：大运主导，叠加流年、流月（两层）或流月+流日（三层）
-const YUN_W_DAYUN  = 0.55;
-
-const YUN_W_SUB    = 0.45;
-
-const YUN_W_DAYUN3 = 0.40;
-
-const YUN_W_MID    = 0.30;
-
-// 用神损益评分中"天干、地支"损益在前后向评分里的分配权重（天干±12、地支±10/±5 已命名于 SCORE_GAN_W/SCORE_ZHI_BEN_W/SCORE_ZHI_HIDE_W）
-const SPLIT_GAN_W = 0.7, SPLIT_ZHI_W = 0.3;
 
 /* ============ 一、称骨（袁天罡称骨法，单位：钱，1两=10钱） ============ */
 // 注：下列为常见《袁天罡称骨歌》年柱骨重（钱，1两=10钱），共 60 甲子全部收录，数值依通行称骨歌本。
@@ -2368,13 +2324,11 @@ function renderHex(BZ){
   return h;
 }
 
-/* ============ 三、用神损益透明评分（大运 0-100、前后五年、流年合成实际分） ============ */
-// 统一喜忌口径：优先综合、顺势（synthesis，特殊格=顺势、普通格=扶抑），回落扶抑原值（中和盘两皆空）
-function effXi(A){ return (A.synthesis&&A.synthesis.xiWxEff&&A.synthesis.xiWxEff.length)?A.synthesis.xiWxEff:(A.xiWx||[]); }
+/* ============ 三、喜忌取向：只读结论链综合喜忌，断语与各模块由此一处取 ============ */
+// 统一喜忌口径：只读结论链 xiJi（普通格=扶抑、特殊格=顺势），旧字段作兼容回落
+function effXi(A){ const x=A&&A.chain&&A.chain.xiJi; return (x&&x.xiWxEff&&x.xiWxEff.length)?x.xiWxEff:((A.synthesis&&A.synthesis.xiWxEff&&A.synthesis.xiWxEff.length)?A.synthesis.xiWxEff:(A.xiWx||[])); }
 
-function effJi(A){ return (A.synthesis&&A.synthesis.jiWxEff&&A.synthesis.jiWxEff.length)?A.synthesis.jiWxEff:(A.jiWx||[]); }
-
-function wxW(w, A){ const xi=effXi(A), ji=effJi(A); return xi.indexOf(w)>=0?1 : ji.indexOf(w)>=0?-1 : 0; }
+function effJi(A){ const x=A&&A.chain&&A.chain.xiJi; return (x&&x.jiWxEff&&x.jiWxEff.length)?x.jiWxEff:((A.synthesis&&A.synthesis.jiWxEff&&A.synthesis.jiWxEff.length)?A.synthesis.jiWxEff:(A.jiWx||[])); }
 
 /* ============ 顶层格局取用判定（唯一归集，各处直接调用，杜绝各模块重复判"外格、杂格+喜忌"） ============
  * 命名带 ge 前缀规避 BZ 分析器内部局部 wxTag/wxXi/wxJi（如 bazi-core 五行"利、慎、平"语义的同名函数），
@@ -2391,36 +2345,14 @@ function geWxTag(wx, A){
   return '喜忌无涉';
 }
 
-// 用神损益评分权重：天干（本气）±12、地支本气±10、地支中气、余气±5（中余气同权）
-const SCORE_GAN_W = 12;
-
-const SCORE_ZHI_BEN_W = 10;
-
-const SCORE_ZHI_HIDE_W = 5;
-
-function pillarScoreParts(gz, A){
-  const g=gz[0], z=gz[1];
-  const gp=SCORE_GAN_W*wxW(GAN_WX[g], A);
-  const z0=(effXi(A).indexOf(GAN_WX[g])>=0?'喜':(effJi(A).indexOf(GAN_WX[g])>=0?'忌':'中'));
-  const parts=[`天干${g}（${z0}${gp>=0?'+':''}${gp}）`];
-  const hide=HIDE[z]||[z];
-  let zp=0; const zps=[];
-  hide.forEach((hh,i)=>{ const d=(i===0?SCORE_ZHI_BEN_W:SCORE_ZHI_HIDE_W)*wxW(GAN_WX[hh], A); zp+=d; const zc=(effXi(A).indexOf(GAN_WX[hh])>=0?'喜':(effJi(A).indexOf(GAN_WX[hh])>=0?'忌':'中')); zps.push(`${hh}(${zc}${d>=0?'+':''}${d})`); });
-  parts.push(`地支${z}[${zps.join(' ')}]`);
-  const full=clampScore(SCORE_BASE + gp + zp);
-  const front=clampScore(SCORE_BASE + gp*SPLIT_GAN_W + zp*SPLIT_ZHI_W);
-  const back=clampScore(SCORE_BASE + gp*SPLIT_ZHI_W + zp*SPLIT_GAN_W);
-  return {full, front, back, parts};
-}
-
 function getActiveYun(BZ){
   let dy; try{ dy=baziDaYunSteps(BZ); }catch(e){ return null; }
   if(!dy || !dy.steps || !dy.steps.length) return null;
   const real=dy.steps.filter(s=>s.gz && !s.empty);
   if(!real.length) return {dy, step:null, years:[]};
   // 与页面"大运，流年"一致：按大运起始年区间判定当前大运（当前公历年落入 [起始年, 起始年+10) 者）。
-  // 年龄口径存在 ±1 虚岁、节令偏差，换运边界易错选，故统一用公历年判定。
-  const curY=new Date().getFullYear();
+  // 年龄口径存在 ±1 虚岁、节令偏差，换运边界易错选，故统一用公历年判定；当下取起测时刻，分享还原时随之。
+  const curY=baziNowDate().getFullYear();
   const step=real.filter(s=>s.year>0 && s.year<=curY).pop() || real[0];
   let years=[];
   if(step && step.year && step.year>0){ for(let k=0;k<10;k++) years.push(step.year+k); }
@@ -2647,9 +2579,11 @@ function renderShiShenPos(BZ){
     : '';
   // ， 十神断语表（表二）：复用 REL.tenCombo 顶层判定，统一 ctx ，
   const _gCntD={}; _gods.forEach(g=>{_gCntD[g]=(_gCntD[g]||0)+1;});
-  const _xjWxD={}; for(const k in WXOF_R){ _xjWxD[k]=xiWxSet.has(WXOF_R[k])?'喜':(jiWxSet.has(WXOF_R[k])?'忌':'中'); }
+  /* 十神断语与综合喜忌同源：取 effXi/effJi（已含印重身强等本盘取用），与综合喜忌同一口径。 */
+  const _effXiD=effXi(A), _effJiD=effJi(A);
+  const _xjWxD={}; for(const k in WXOF_R){ _xjWxD[k]=_effXiD.indexOf(WXOF_R[k])>=0?'喜':(_effJiD.indexOf(WXOF_R[k])>=0?'忌':'中'); }
   const _strD = (A && A.strength) ? (A.strength.includes('强')?'强':A.strength.includes('弱')?'弱':'中') : '中';
-  const _duanCtx={ BZ, A, fuXi:[...xiWxSet], fuJi:[...jiWxSet], tenCnt:LQ_R, gCnt:_gCntD, gAll:ssCount(BZ.gans,BZ.zhis,dg), xjWx:_xjWxD, tenE:tenE_R, strength:_strD, isMale };
+  const _duanCtx={ BZ, A, fuXi:_effXiD, fuJi:_effJiD, tenCnt:LQ_R, gCnt:_gCntD, gAll:ssCount(BZ.gans,BZ.zhis,dg), xjWx:_xjWxD, tenE:tenE_R, strength:_strD, isMale };
   const _duanHits=REL.tenCombo.matchAll(_duanCtx);
   // 按关系名合并（同名多条=同一关系的不同喜忌、身弱分支，判定列并列、关系名只显示一次）
   const _duanMerged={};
@@ -3173,66 +3107,3 @@ window.flowChain5 = flowChain5;
   }
 
   window.earthWetDryNote = earthWetDryNote;
-
-  // 人生阶段（按虚岁）：复用全局 baziAgeStage，避免与 events 等模块各写一套边界导致口径矛盾。
-  // child(<16)→school、youth(16–23)→college（学业进修期）、adult(24–59)→work（事业期）、late(>=60)→retire。
-  function lifeStage(age){
-    const st = baziAgeStage(age);
-    if(st==='child') return 'school';
-    if(st==='late')  return 'retire';
-    if(st==='youth') return 'college';
-    return 'work';
-  }
-
-  // 各阶段允许输出的人生领域（yunAreaText 据此过滤；数组顺序即展示主次）
-  const STAGE_AREAS = {
-    school:  ['学业','健康','家庭','迁移'],
-    college: ['学业','健康','家庭','迁移'],
-    work:    ['事业','财','感情','健康','家庭','迁移','官非'],
-    retire:  ['健康','家庭','迁移']
-  };
-
-  // 各阶段"应对"文案（按 吉、平、中、凶 映射）；工作阶段内部分深造期与事业期
-  function stageCoping(rating, age){
-    const stage = lifeStage(age);
-    if(stage==='work' && age!=null && age<30){
-      if(rating==='吉') return '事业起步或继续深造，把握能力与资源积累窗口';
-      if(rating==='平') return '稳扎稳打、夯实专业根基，按部就班即可';
-      if(rating==='中') return '用神根气被引动，宜主动沟通、灵活应变，防根基反复';
-      return '谨慎防守、避冒进与重大决定，深造则宜专注学业';
-    }
-    const T = {
-      school: {
-        吉:'顺势成长、把握学业与兴趣发展的窗口',
-        平:'稳扎稳打、按阶段积累，保持规律作息与身心平衡',
-        中:'根基有波动，宜多沟通、灵活调整节奏',
-        凶:'谨慎守成、避免冲动冒险，注意身心调护'
-      },
-      college: {
-        吉:'学业进阶、拓展人脉视野，把握升学与方向发展窗口',
-        平:'按部就班、夯实专业基础，宜规律作息',
-        中:'学业人际有波动，宜多沟通、灵活应变',
-        凶:'谨慎守成、专注学业，防分心与身心损耗'
-      },
-      work: {
-        吉:'顺势进取、把握事业财运与感情正缘窗口',
-        平:'稳扎稳打、蓄力待时，按部就班即可',
-        中:'用神根气被引动，宜主动沟通、灵活应变，防根基反复',
-        凶:'谨慎防守、避冲动与重大决定，宜静养蓄势、忌冒进'
-      },
-      retire: {
-        吉:'颐养蓄势、把握身心调护与天伦之乐窗口',
-        平:'安守本分、规律起居，顺时而行',
-        中:'气机有波动，宜舒缓调摄、多沟通',
-        凶:'谨慎守成、避劳累与冲动，宜静养蓄势'
-      }
-    };
-    const m = T[stage] || T.work;
-    return m[rating] || m['平'];
-  }
-
-  window.lifeStage = lifeStage;
-
-  window.STAGE_AREAS = STAGE_AREAS;
-
-  window.stageCoping = stageCoping;

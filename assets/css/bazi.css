@@ -1812,13 +1812,19 @@ table.yun-tbl.yun-ev th:nth-child(4),table.yun-tbl.yun-ev td:nth-child(4){width:
 
 table.yun-tbl.yun-ev .ev-period{font-weight:400;color:var(--gold2);white-space:normal;text-align:center;line-height:1.2}
 
+table.yun-tbl.yun-ev .ev-gz{display:block;font-weight:600;line-height:1.2}
+
 table.yun-tbl.yun-ev .ev-y{display:block;line-height:1.2}
 
 table.yun-tbl.yun-ev .ev-age{display:block;margin-top:0;line-height:1.2;white-space:normal}
 
 table.yun-tbl.yun-ev .ev-result{text-align:center;font-weight:400}
 
-table.yun-tbl.yun-ev tr.cur td.ev-period{background:rgba(168,120,31,.14)}
+table.yun-tbl.yun-ev tr.cur td{background:var(--bz-tint)}
+
+table.yun-tbl.yun-ev tr.cur td.ev-period{background:var(--bz-tint)}
+
+table.yun-tbl.yd tr.cur td{background:var(--bz-tint)}
 
 table.yun-tbl.yun-ev .ev-coping{font-size:12px;line-height:1.55;color:var(--ink2)}
 
@@ -2277,6 +2283,7 @@ body:where(.bz-root):not(.mode-date):not(.mode-lunar) #birthGroup{display:none}
 
 .page-bazi #mod-yiti table.stab-a2 th:nth-child(2),.page-bazi #mod-yiti table.stab-a2 td:nth-child(2){white-space:normal;word-break:break-word;overflow-wrap:anywhere}
 
+
 @media (max-width:760px){
   .page-bazi table.stab th,.page-bazi table.stab td{padding:2px 4px}
   /* 表头短标签（五行、宜忌、组合、分类、项目…）不换行，避免被压成单字成行 */
@@ -2297,8 +2304,8 @@ body:where(.bz-root):not(.mode-date):not(.mode-lunar) #birthGroup{display:none}
   .page-bazi #mod-yiti table.stab:not(.stab-a2) td:last-child,.page-bazi #mod-yiti table.stab:not(.stab-a2) th:last-child{width:auto !important;word-break:normal !important;overflow-wrap:break-word !important}
   /* 方向列（6.1 职业方向与宜忌）：响应式下允许换行，不 nowrap 撑宽。 */
   .page-bazi table.stab td.nowrap{width:auto;white-space:normal}
-  /* 干支关系长标签：争合、妒合与刑等长句在窄屏改整行块，可换行，不被 nowrap 撑出容器。 */
-  .rel.zheng,.rel.long{white-space:normal;word-break:break-word;overflow-wrap:anywhere;flex:1 1 100%;max-width:100%;text-align:left}
+  /* 干支关系长标签：争合、妒合与刑等长句在窄屏可换行，色块随字宽，不铺满整行。 */
+  .rel.zheng,.rel.long{white-space:normal;word-break:break-word;overflow-wrap:anywhere;flex:0 1 auto;max-width:100%;text-align:left}
 }
 
 .page-bazi .sub-h{font-size:var(--tier4);color:var(--gold2);margin:var(--sp-2) 0 var(--sp-1);font-weight:400}
@@ -2345,6 +2352,16 @@ body:where(.bz-root):not(.mode-date):not(.mode-lunar) #birthGroup{display:none}
 .page-bazi .saved-list .sc-sex{min-width:36px;color:var(--bz-ink2);text-align:center;white-space:nowrap}
 
 .page-bazi .saved-list .sc-info{color:var(--bz-ink2)}
+
+.page-bazi .saved-list .sc-end{border-bottom:none}
+
+.page-bazi .muku-note{color:var(--gold2);font-weight:400}
+
+.page-bazi .xj-file-note{display:none;flex:1 1 100%;font-size:12px;line-height:1.5;margin-top:4px;color:var(--green)}
+
+.page-bazi .xj-file-note:not([hidden]){display:block}
+
+.page-bazi .ai-tip-tight{margin-top:4px}
 
 .page-bazi .saved-list .sc-act{text-align:right;white-space:nowrap}
 
@@ -2565,6 +2582,28 @@ body:where(.bz-root):not(.mode-date):not(.mode-lunar) #birthGroup{display:none}
 .page-bazi .zr-mod>summary{border-radius:0;padding:var(--sp-2) 0;font-family:var(--bz-serif);font-weight:400;letter-spacing:.1em}
 
 .page-bazi .zr-mod:not([open])>summary{border-bottom:1px solid var(--bz-line)}
+
+/* 折叠块上下线成对：每条自带底线，首条补顶线，条间以底线兼作下条顶线，题名居两线之中 */
+.page-bazi #mod-life > .mod-body > details.zr-mod,
+.page-bazi #mod-yili > .mod-body > details.zr-mod,
+.page-bazi #mod-yiti > .mod-body > details.zr-mod{border-bottom:1px solid var(--bz-line);margin-top:0;margin-bottom:0}
+
+.page-bazi #mod-life > .mod-body > details.zr-mod:first-of-type,
+.page-bazi #mod-yili > .mod-body > details.zr-mod:first-of-type,
+.page-bazi #mod-yiti > .mod-body > details.zr-mod:first-of-type{border-top:1px solid var(--bz-line);margin-top:var(--sp-2)}
+
+.page-bazi #mod-life > .mod-body > details.zr-mod:last-of-type,
+.page-bazi #mod-yili > .mod-body > details.zr-mod:last-of-type,
+.page-bazi #mod-yiti > .mod-body > details.zr-mod:last-of-type{margin-bottom:var(--sp-2)}
+
+.page-bazi #mod-life > .mod-body > details.zr-mod > summary,
+.page-bazi #mod-yili > .mod-body > details.zr-mod > summary,
+.page-bazi #mod-yiti > .mod-body > details.zr-mod > summary{border-bottom:0}
+
+/* 展开态：正文与下方长线之间留出与题名同档的内距，免长线紧贴内容 */
+.page-bazi #mod-life > .mod-body > details.zr-mod[open] > .zr-mod-b,
+.page-bazi #mod-yili > .mod-body > details.zr-mod[open] > .zr-mod-b,
+.page-bazi #mod-yiti > .mod-body > details.zr-mod[open] > .zr-mod-b{padding-bottom:var(--sp-2)}
 
 .page-bazi .zr-mod-b{border-top:none}
 

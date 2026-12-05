@@ -42,6 +42,381 @@ const WX_KE    = {木:'土',火:'金',土:'水',金:'木',水:'火'}; // 我克
  * 用途：纳音自坐（纳音五行在本柱地支的十二长生，nayinZizuo）、事业议题喜用干回推（WX_TO_STEM[喜用五行]）等。
  * 阳干长生即该五行之气生处，如金（庚）长生在巳、死于子，故甲子纳音海中金在子为死。 */
 const WX_TO_STEM = {木:'甲',火:'丙',土:'戊',金:'庚',水:'壬'};
+/* ---------- 八字岁运事件判据矩阵 ----------
+   域表定域序、上限、适用年龄档与依据；规则表每条带域、条件、得失、优先级、证据与出处。
+   条件只认本步实引：运干与运支本气的十神、本步地支与原局各支的冲合刑害破暗合伏吟自刑、三合三会、
+   天干合冲与天克地冲天合地合、本步所临神煞、空亡、墓库财库、岁运并临。原局之象只作门槛，不单独出句。
+   年龄只有两档：未满十八岁为未成年档，满十八岁为成年档。
+   出处：古籍篇名取站内神煞本义表与断语库已登记者，站内自定取法逐条写明本站取法。 */
+const BAZI_AGE_ADULT = 18;
+const BAZI_PAL = ['年','月','日','时'];
+const BAZI_ZI_XING = ['辰','午','酉','亥'];
+const BAZI_MU_KU = ['辰','戌','丑','未'];
+let _baziCatGods = null;
+/* 类名到具体十神：比劫、食伤、财星、官杀、印星五类，印枭为印星别名。 */
+function baziCatGods(cat){
+  if(!_baziCatGods){
+    _baziCatGods = {};
+    Object.keys(TEN_CLASS).forEach(g=>{ const c=TEN_CLASS[g]; (_baziCatGods[c]=_baziCatGods[c]||[]).push(g); });
+  }
+  return _baziCatGods[cat==='印枭'?'印星':cat]||[];
+}
+/* 证据：类目加所指，回指某柱、某十神、某关系、某神煞或某运 */
+function baziEv(list){ return list.map(p=>({ k:p[0], v:p[1] })); }
+function baziHit(text, gain, ev){ return { text:text, gain:gain, ev:baziEv(ev) }; }
+function baziRule(id, d, pri, when, basis, src){ return { id:id, d:d, pri:pri, when:when, basis:basis, src:src }; }
+/* 十神落位：得引句首为某十神，原局见此星者于首逗号处补一句原局落位 */
+function baziWithPos(text, p){
+  if(!p) return text;
+  const i=text.indexOf('，');
+  return i<0?(text+'，原局在'+p):(text.slice(0,i)+'，原局在'+p+text.slice(i));
+}
+/* 十神得引：本步干支见该十神，其五行属喜出得句、属忌出失句，无涉不出句 */
+function baziGodHit(F, god, xiText, jiText){
+  if(!F.has(god)) return null;
+  const t = F.tagGod(god), p = F.pos(god);
+  if(t==='喜') return baziHit(baziWithPos(xiText, p), '得', [['十神',god],['运',F.word+F.gz]]);
+  if(t==='忌') return baziHit(baziWithPos(jiText, p), '失', [['十神',god],['运',F.word+F.gz]]);
+  return null;
+}
+function baziGodRule(id, d, pri, god, xiText, jiText, basis, src, gate){
+  return baziRule(id, d, pri, F=>(gate&&!gate(F))?null:baziGodHit(F, god, xiText, jiText), basis, src);
+}
+const baziMinorGate = F=>F.band==='minor';
+
+const BAZI_DOMAINS = [
+  { d:'学业', cap:3, bands:['minor','adult'], empty:'本步文昌学堂不临，印星、食伤、官星与财星比劫俱无引动',
+    basis:'印星主文书学业，食伤主才艺表达，官星主名分考试，文昌学堂主文思；成年进修取印星临运与食伤官星同动',
+    src:'《三命通会·论文昌》《渊海子平·论学堂》；成年考试、编制为本站取法' },
+  { d:'事业', cap:4, bands:['adult'], empty:'本步月令无冲合，将星不临，官杀、印星、食伤、财星、比劫俱无引动',
+    basis:'月令为提纲，官杀主名位压力，印星主靠山文书，财星主经营资源，食伤主才艺输出；官印相生主体制名分，财杀同临主专技服务与开业',
+    src:'《子平真诠·论用神》《三命通会·论官杀》《渊海子平·论格局》；专技服务、咨询顾问、自主开业为本站取法' },
+  { d:'财运', cap:3, bands:['adult'], empty:'本步财星、财库、比劫、劫煞与月柱财路俱无引动',
+    basis:'财星主财禄经营，财库主蓄藏，比劫主分夺，月柱主收入结构',
+    src:'《三命通会·论财》《子平真诠·论财》；比劫夺财兼财库空亡逢冲、高风险投机易破财为本站取法' },
+  { d:'婚姻', cap:3, bands:['adult'], empty:'本步配偶星、夫妻宫与红鸾天喜孤辰寡宿俱无引动',
+    basis:'男以财为妻、女以官杀为夫，日支为夫妻宫，红鸾天喜主婚喜，孤辰寡宿主孤寡；正星透者以正星为配偶星，正星不透以偏星为配偶星',
+    src:'《三命通会·论妻妾》《渊海子平·论婚姻》《星平会海》；正星不透取偏星为配偶星为本站取法' },
+  { d:'感情', cap:2, bands:['adult'], empty:'本步桃花不临，夫妻宫无冲，偏缘之星无引动',
+    basis:'桃花主情缘；男命偏财、女命七杀于正星已透之时为偏缘之星',
+    src:'《三命通会·卷三·论咸池》；正偏分域为本站取法' },
+  { d:'家庭', cap:3, bands:['minor','adult'], empty:'本步祖辈宫、父母宫、子女宫俱无冲合刑害，印星财星比劫与丧门吊客披麻俱无引动',
+    basis:'年祖月父日妻时子，偏财为父、正印为母、比劫为手足，男官杀女食伤为子女',
+    src:'《三命通会·论六亲》《三命通会·论子息》《渊海子平·论六亲》《渊海子平》流年神煞；偏财受比劫争主父辈财务高风险投资易损为本站取法' },
+  { d:'迁移', cap:2, bands:['minor','adult'], empty:'本步驿马不临，四生之支无冲',
+    basis:'驿马主奔驰远行，四生之冲主道路车马之动',
+    src:'《三命通会·论驿马》' },
+  { d:'官非', cap:2, bands:['adult'], empty:'本步无三刑逢冲、伤官见官、官杀为忌之象，勾绞官符天罗地网不助刑忌',
+    basis:'刑主刑伤官非，勾绞主合同牵连，官符主词讼，天罗地网男忌天罗女忌地网，伤官见官主犯上口舌',
+    src:'《三命通会·论刑》《三命通会·卷三·论勾绞》《三命通会·卷三·总论诸神煞》《三命通会·论天罗地网》；财官合绊、职场上级施压为本站取法' },
+  { d:'健康', cap:3, bands:['minor','adult'], empty:'本步所临五行无喜无忌，印星食伤病符不临，攻身冲刑叠煞之象俱不成',
+    basis:'五行配五脏，七杀主攻身，羊刃血刃主血光，驿马叠煞主交通，病符主旧疾',
+    src:'《滴天髓·疾病》《三命通会·论疾病》《三命通会·卷三·论羊刃》《三命通会》血刃歌诀；木旺克土主肝风脑血管为本站取法' }
+];
+
+const BAZI_EVENT_MATRIX = [
+  /* 学业 */
+  baziRule('study.wenchang','学业',10,F=>F.sha.indexOf('文昌')<0?null:baziHit(F.band==='minor'?'文昌临运，考试文书、竞赛有利':'文昌临运，考试、文书、进修有利','得',[['神煞','文昌'],['运支',F.z]]),
+    '文昌主文思考试','《三命通会·论文昌》'),
+  baziRule('study.xuetang','学业',10,F=>F.sha.indexOf('学堂')<0?null:baziHit(F.band==='minor'?'学堂临运，进修研学、升学有利':'学堂临运，进修、研学有利','得',[['神煞','学堂'],['运支',F.z]]),
+    '学堂主学问研习','《三命通会·论学堂词馆》'),
+  baziRule('study.move','学业',20,F=>(F.band==='minor'&&F.sha.indexOf('驿马')>=0&&(F.rel(1)==='冲'||F.rel(2)==='冲'))?baziHit('驿马逢冲，易有异地求学或转学','动',[['神煞','驿马'],['关系','冲'+(F.rel(1)==='冲'?'月支':'日支')],['运支',F.z]]):null,
+    '驿马主奔驰远行，逢冲主异地变动','《三命通会·论驿马》'),
+  baziGodRule('study.zhengyin','学业',30,'正印','正印得引，师长提携、学业进步','正印为忌，思多行少、课业易滞','印星主文书学业','《渊海子平·论学堂》',baziMinorGate),
+  baziGodRule('study.pianyin','学业',30,'偏印','偏印得引，专技研习、冷门学科有利','偏印为忌，偏科分心、情绪起伏','偏印主专技研习','《渊海子平·论学堂》',baziMinorGate),
+  baziGodRule('study.shishen','学业',30,'食神','食神得引，才艺表达、兴趣发展','食神为忌，懒散拖延、注意力散','食伤主才艺表达','《渊海子平·论学堂》',baziMinorGate),
+  baziGodRule('study.shangguan','学业',30,'伤官','伤官得引，才华显露、竞赛有利','伤官为忌，言行顶撞、纪律扣分','伤官主才华显露','《渊海子平·论学堂》',baziMinorGate),
+  baziGodRule('study.zhengguan','学业',30,'正官','正官得引，升学节点、纪律自觉','正官为忌，课业压力、师长约束','官星主名分考试','《渊海子平·论学堂》',baziMinorGate),
+  baziGodRule('study.qisha','学业',30,'七杀','七杀得引，竞争突围、体育竞技有利','七杀为忌，压力过大、防校园冲突','七杀主竞争压力','《渊海子平·论学堂》',baziMinorGate),
+  baziRule('study.cai','学业',30,F=>(F.band==='minor'&&F.has('财星'))?baziHit(F.tagGod('正财')==='忌'?'财星为忌、易分心外物、开销宜控':'财星得引，零用宽裕',F.tagGod('正财')==='忌'?'失':'得',[['十神','财星'],['运',F.word+F.gz]]):null,
+    '财星主用度，为忌则分心外物','《渊海子平·论学堂》'),
+  baziGodRule('study.bi','学业',30,'比肩','比肩得引，同学互助、竞争得胜','比肩为忌，同辈竞争、心神易分','比肩主同辈互助与竞争','《渊海子平·论学堂》',baziMinorGate),
+  baziGodRule('study.jie','学业',30,'劫财','劫财得引，同学互助','劫财为忌，攀比超支、注意力分散','劫财主攀比分夺','《渊海子平·论学堂》',baziMinorGate),
+  baziRule('study.exam','学业',20,F=>(F.band==='adult'&&F.kind==='流年'&&F.baseHasCat('印星')&&(F.hasCat('食伤')||F.hasCat('官杀')))?baziHit('印星在运、食伤或官星临运，考试、进修、研究生、资格与编制可期','得',[['运','大运'+F.baseGZ],['十神','印星'],['运','流年'+F.gz]]):null,
+    '印星在运主文书，食伤官星临运主考试成名分','《三命通会·论文昌》；成年考试、编制为本站取法'),
+  /* 事业 */
+  baziRule('career.monthChong','事业',5,F=>F.rel(1)!=='冲'?null:baziHit('月令提纲逢冲，岗位或行业易变动，经营中断或换轨之象','失',[['宫位','月支'+F.N.mz],['关系','冲'],['运支',F.z]]),
+    '月令为提纲，逢冲则根基动摇','《子平真诠·论用神》'),
+  baziRule('career.monthHe','事业',5,F=>F.rel(1)!=='合'?null:baziHit('月令提纲逢合，合作、岗位合并或行业整合','动',[['宫位','月支'+F.N.mz],['关系','合'],['运支',F.z]]),
+    '月令逢合主牵绊整合','《子平真诠·论用神》'),
+  baziRule('career.jiangxing','事业',12,F=>{
+      if(F.sha.indexOf('将星')<0||!F.hasCat('官杀')) return null;
+      const ji=F.tagGod('正官')==='忌';
+      return baziHit('将星临运而'+(ji?'官杀为忌，权责压身、管理费力':'官星得引，掌权统御、利管理'),ji?'失':'得',[['神煞','将星'],['十神','官杀'],['运支',F.z]]);
+    },'将星主权力统御，须官杀同临方显','《三命通会·论将星华盖》'),
+  baziRule('career.mix','事业',15,F=>{
+      const mix=(F.stepMain.has('正官')&&F.tou('七杀'))||(F.stepMain.has('七杀')&&F.tou('正官'))||(F.stepMain.has('正官')&&F.stepMain.has('七杀'));
+      if(!mix) return null;
+      const ji=F.tagGod('正官')==='忌';
+      return baziHit(ji?'官杀混杂，压力与竞争并见，宜择一而从':'官杀并见，权责与竞争同来，宜分工授权',ji?'失':'动',[['十神','官杀'],['运',F.word+F.gz]]);
+    },'官杀混杂主竞争压力并见','《三命通会·论官杀》'),
+  baziRule('career.guanYin','事业',20,F=>{
+      const gs=F.hasCat('官杀'), ys=F.hasCat('印星');
+      if(!((gs&&ys)||(ys&&F.lingCat('官杀'))||(gs&&F.lingCat('印星')))) return null;
+      const gt=F.tagGod('正官'), yt=F.tagGod('正印'), bad=[];
+      if(gt==='忌') bad.push('官为忌，职位压力大、名分难副');
+      if(yt==='忌') bad.push('印为忌，靠山与文书带压力、过程受阻');
+      if(gt==='喜'&&yt==='喜') return baziHit('官印相生，公职、编制、体制内职位与职务晋升可进','得',[['十神','官杀'],['十神','印星'],['运',F.word+F.gz]]);
+      return baziHit('官印相生，公职、编制、职务晋升可期'+(bad.length?'；'+bad.join('，'):''),bad.length?'动':'得',[['十神','官杀'],['十神','印星'],['运',F.word+F.gz]]);
+    },'官星生印、印生身，官印相生主体制名分','《三命通会·论官杀》《子平真诠·论用神》'),
+  baziRule('career.caiGuan','事业',25,F=>{
+      if(!F.hasCat('正官')) return null;
+      if(!(F.hasCat('财星')||F.lingCat('财星'))) return null;
+      const t=F.tagGod('正财');
+      if(t==='喜') return baziHit('财官相生，业绩带职位、经营得名','得',[['十神','财星'],['十神','正官'],['运',F.word+F.gz]]);
+      if(t==='忌') return baziHit('财生官而财为忌，因财累官、防财务拖累职位','失',[['十神','财星'],['十神','正官'],['运',F.word+F.gz]]);
+      return null;
+    },'财生官，财官相生主以业得位','《三命通会·论财》《三命通会·论官杀》'),
+  baziRule('career.caiSha','事业',25,F=>(F.hasCat('财星')&&F.hasCat('七杀'))?baziHit('财杀同临，专技服务、咨询顾问、自主开业可期'+(F.tagGod('七杀')==='忌'?'；杀为忌，竞争与压力并见':'；杀为喜，可凭本业立身'),F.tagGod('七杀')==='忌'?'动':'得',[['十神','财星'],['十神','七杀'],['运',F.word+F.gz]]):null,
+    '财杀同临主以技艺营业立身','《三命通会·论财》；专技服务、咨询顾问、自主开业为本站取法'),
+  baziRule('career.shiSha','事业',30,F=>(F.tou('七杀')&&F.tou('食神')&&(F.has('食神')||F.has('七杀'))&&F.tagGod('七杀')==='忌')?baziHit('食神制杀，以专业能力压住竞争、可掌实权'+((F.has('食神')||F.has('伤官'))&&F.tagGod('食神')==='忌'?'；食伤为忌，过则泄身，宜量力':''),'得',[['十神','七杀'],['十神','食神'],['运',F.word+F.gz]]):null,
+    '食神制杀，以食神制住七杀之攻','《三命通会·论食神》《子平真诠·论用神》'),
+  baziRule('career.shangguan','事业',30,F=>{
+      if(!(F.has('伤官')&&F.tou('正官'))) return null;
+      if(F.tagGod('正官')==='喜') return null;
+      if(F.tagGod('伤官')==='喜') return baziHit('伤官去官，突破体制、创业或自由职业可议','动',[['十神','伤官'],['十神','正官'],['运',F.word+F.gz]]);
+      return baziHit('伤官去官而食伤为忌，去官力减、不宜进取','失',[['十神','伤官'],['十神','正官'],['运',F.word+F.gz]]);
+    },'伤官见官为祸百端，伤官去官主突破名分','《渊海子平·论伤官》'),
+  baziGodRule('career.zhengguan','事业',30,'正官','正官得引，官运、管理职责、制度内升职可进','正官为忌，考核压力、上司约束、升职受阻','正官主名分职责','《三命通会·论官杀》'),
+  baziGodRule('career.qisha','事业',30,'七杀','七杀得引，权柄、竞岗、管理岗位可争','七杀为忌，压力、小人、突发变动','七杀主权柄压力','《三命通会·论官杀》'),
+  baziRule('career.guanBan','事业',28,F=>{
+      const r=F.grel.filter(x=>x.he&&x.i!==2)[0];
+      if(!r||!F.hasCat('官杀')||F.tagGod('正官')!=='喜') return null;
+      return baziHit('官星临运而被合绊，名分之事受牵制，升迁多阻','失',[['十神','官杀'],['关系','天干合'],['宫位',r.pal+'干'+r.pg],['运',F.word+F.gz]]);
+    },'官星为喜，运干与原局作合则官星被绊','《子平真诠·论用神》；官星合绊为本站取法'),
+  baziGodRule('career.zhengyin','事业',35,'正印','正印得引，靠山、资质、文书有利','正印为忌，依赖、决策迟缓','印星主靠山文书','《三命通会·论印绶》'),
+  baziGodRule('career.pianyin','事业',35,'偏印','偏印得引，专技、研究、副业可进','偏印为忌，孤军、方向摇摆','偏印主专技研究','《三命通会·论印绶》'),
+  baziGodRule('career.shishen','事业',35,'食神','食神得引，方案、口碑、稳定输出','食神为忌，懒散、错失时机','食神主才艺输出','《三命通会·论食神》'),
+  baziGodRule('career.shangguan','事业',35,'伤官','伤官得引，才华、创新、跳槽可议','伤官为忌，口舌、离职冲动','伤官主才华创新','《渊海子平·论伤官》'),
+  baziGodRule('career.bi','事业',35,'比肩','比肩得引，同辈合作、团队扩编','比肩为忌，分利、同辈竞争','比肩主同辈合作；原局无比劫方论','《三命通会·论比肩》',F=>!F.natal('比劫')),
+  baziGodRule('career.jie','事业',35,'劫财','劫财得引，合伙进取','劫财为忌，合伙纠纷、利益被分','劫财主合伙分利；原局无比劫方论','《三命通会·论劫财》',F=>!F.natal('比劫')),
+  /* 财运 */
+  baziRule('wealth.monthChong','财运',5,F=>(F.rel(1)==='冲'&&F.natalCat('财星'))?baziHit('月柱财路逢冲，收入结构、客户群或置产房产易变','失',[['宫位','月支'+F.N.mz],['关系','冲'],['十神','财星'],['运支',F.z]]):null,
+    '月柱主收入结构，财星逢冲主财路变动','《三命通会·论财》'),
+  baziRule('wealth.ku','财运',10,F=>F.ku.is?baziHit(F.word+'逢财库，财源聚集，得失看冲合','动',[['墓库',F.z],['运支',F.z]]):null,
+    '财库主蓄藏','《三命通会·论财》'),
+  baziRule('wealth.caiJi','财运',25,F=>(F.hasCat('财星')&&F.tagGod('正财')==='忌')?baziHit('财星为忌而临运，投机、高风险投资、合伙易致破财，得财亦防耗损','失',[['十神','财星'],['运',F.word+F.gz]]):null,
+    '财为忌神，临运反致耗损','《三命通会·论财》'),
+  baziRule('wealth.biKong','财运',25,F=>{
+      if(!(F.hasCat('比劫')&&F.ji.has(F.dwx)&&(F.kong||F.kuHit))) return null;
+      const ev=[['十神','比劫'],['运支',F.z]];
+      if(F.kong) ev.push(['空亡','日柱旬空']);
+      if(F.kuHit) ev.push(['墓库',F.ku.zhi]);
+      return baziHit('比劫夺财而财库空亡逢冲，投资、合伙、高风险投机易破财','失',ev);
+    },'比劫夺财，遇空亡墓库则破耗','《三命通会·论比肩》；财库空亡逢冲易破财为本站取法'),
+  baziRule('wealth.biDuo','财运',25,F=>{
+      if(!(F.hasCat('比劫')&&F.natalCat('财星')&&F.ji.has(F.dwx))||F.kong||F.kuHit) return null;
+      return baziHit('比劫夺财，合伙分利、投机借贷宜慎、担保宜慎','失',[['十神','比劫'],['十神','财星'],['运',F.word+F.gz]]);
+    },'比劫夺财，比劫临运分利，遇空亡墓库者由彼条出句','《三命通会·论比肩》《三命通会·论劫财》'),
+  baziRule('wealth.biCai','财运',25,F=>(F.hasCat('比劫')&&F.natalCat('财星')&&F.xi.has(F.dwx))?baziHit('比劫帮身，合伙可分担重财，宜借同辈之力','得',[['十神','比劫'],['十神','财星'],['运',F.word+F.gz]]):null,
+    '比劫帮身，身弱得同辈之力','《三命通会·论比肩》'),
+  baziGodRule('wealth.zhengcai','财运',30,'正财','正财得引，薪资、固定收入、经营置产可期','正财为忌，固定开销、房贷房租、账目纠纷','正财主薪资资产','《三命通会·论财》'),
+  baziGodRule('wealth.piancai','财运',30,'偏财','偏财得引，外快、提成、投资机会','偏财为忌，人情开销多，防受骗','偏财主意外之财','《三命通会·论财》'),
+  baziRule('wealth.caiKeYin','财运',35,F=>(F.hasCat('财星')&&F.tagGod('正财')==='忌'&&F.tagGod('正印')==='喜'&&F.natalCat('印星'))?baziHit('财旺克印，因财损名或资质受扰','失',[['十神','财星'],['十神','印星'],['运',F.word+F.gz]]):null,
+    '财克印，财旺则印受损','《三命通会·论财》《三命通会·论印绶》'),
+  baziRule('wealth.kuHe','财运',38,F=>(F.ku.zhi&&(F.ku.inNatal||F.ku.inBase)&&F.ku.he)?baziHit('支'+F.z+'合财库'+F.ku.zhi+'，库门锁闭、财藏待冲开','动',[['关系','合'],['墓库',F.ku.zhi],['运支',F.z]]):null,
+    '财库逢合则闭','《三命通会·论财》'),
+  baziRule('wealth.kuKai','财运',38,F=>(F.ku.zhi&&(F.ku.inNatal||F.ku.inBase)&&F.ku.kai)?baziHit('支'+F.z+(F.ku.chong?'冲开':'刑开')+'财库'+F.ku.zhi+'，财源开合、得失多在此时','动',[['关系',F.ku.chong?'冲':'刑'],['墓库',F.ku.zhi],['运支',F.z]]):null,
+    '财库逢冲刑则开','《三命通会·论财》'),
+  baziRule('wealth.baseKu','财运',40,F=>(F.ku.inBase&&F.kind!=='大运')?baziHit('大运'+F.baseGZ+'为财库，十年蓄财之机','得',[['墓库',F.ku.zhi],['运','大运'+F.baseGZ]]):null,
+    '财库主蓄藏','《三命通会·论财》'),
+  baziRule('wealth.baseKuChong','财运',40,F=>{
+      if(!(F.ku.inBase&&F.kind!=='大运')) return null;
+      const hit=F.N.zhis.map((pz,i)=>pairIn(F.baseZ,pz,DIZHI_CHONG)?{ i:i, pz:pz }:null).filter(Boolean);
+      return hit.length?baziHit(hit.map(h=>'大运支'+F.baseZ+'冲'+BAZI_PAL[h.i]+'支'+h.pz).join('，')+'，库门开合、财动','动',[['关系','冲'],['墓库',F.ku.zhi],['运','大运'+F.baseGZ]]):null;
+    },'财库逢冲则开，财有所动','《三命通会·论财》'),
+  baziRule('wealth.baseCai','财运',40,F=>(F.kind!=='大运'&&F.baseHasCat('财星')&&!F.hasCat('财星'))?baziHit('所行大运带财星，十年财路之象','动',[['十神','财星'],['运','大运'+F.baseGZ]]):null,
+    '财星临运主经营进财','《三命通会·论财》'),
+  /* 婚姻 */
+  baziRule('marry.spouse','婚姻',10,F=>{
+      const god=F.isMale?'正财':'正官';
+      if(!F.has(god)) return null;
+      const t=F.tagGod(god), p=F.pos(god), head=F.isMale?'妻星引动，婚缘、配偶与家中钱财之事多变化':'夫星引动，婚缘、名分与配偶之事多变化';
+      const tail=t==='忌'?(F.isMale?'；为忌，关系带压力、因钱起争':'；为忌，关系受管束、压力增加'):(t==='喜'?'；为喜，关系可进':'');
+      return baziHit(baziWithPos(god+'临运，'+head+tail, p),t==='忌'?'失':(t==='喜'?'得':'动'),[['十神',god],['运',F.word+F.gz]]);
+    },'男以正财为妻、女以正官为夫，配偶星临运则婚姻之事动','《三命通会·论妻妾》《渊海子平·论婚姻》'),
+  baziRule('marry.pianSpouse','婚姻',10,F=>{
+      const god=F.isMale?'偏财':'七杀', zheng=F.isMale?'正财':'正官';
+      if(!(F.has(god)&&!F.tou(zheng))) return null;
+      const t=F.tagGod(god), p=F.pos(god);
+      const tail=t==='忌'?'；为忌，关系带压力、易生摩擦':(t==='喜'?'；为喜，关系可进':'');
+      return baziHit(baziWithPos(god+'临运，'+zheng+'不透，以'+god+'为配偶星，婚缘与配偶之事多变化'+tail, p),t==='忌'?'失':(t==='喜'?'得':'动'),[['十神',god],['运',F.word+F.gz]]);
+    },'正星不透，以偏星为配偶星','《三命通会·论妻妾》；正星不透取偏星为本站取法'),
+  baziRule('marry.fuyin','婚姻',15,F=>F.rel(2)!=='伏吟'?null:baziHit('夫妻宫伏吟，旧事重提、关系反复，防分手或退婚','失',[['宫位','日支'+F.N.dz],['关系','伏吟'],['运支',F.z]]),
+    '夫妻宫伏吟主旧事反复','《渊海子平·论婚姻》'),
+  baziRule('marry.yangyang','婚姻',15,F=>{
+      if(!F.thd(2)) return null;
+      const rw=F.grel.filter(r=>r.i===2&&r.he).map(r=>r.huaWx).concat(F.zrel.filter(r=>r.i===2&&r.rel==='合').map(r=>r.huaWx)).filter(Boolean);
+      const rok=rw.some(w=>F.tag(w)==='喜'), rbad=rw.some(w=>F.tag(w)==='忌');
+      const text=rok&&!rbad?'与日柱天合地合，鸳鸯合，婚缘信号强，关系紧密、家庭喜庆':(rbad&&!rok?'与日柱天合地合，鸳鸯合，婚缘强而合化为忌，关系牵绊、防因合生扰':'与日柱天合地合，鸳鸯合，婚缘信号强、喜忌交参，关系牵绊与助力并见');
+      return baziHit(text,rok&&!rbad?'得':(rbad&&!rok?'失':'动'),[['宫位','日柱'],['关系','天合地合'],['运支',F.z]]);
+    },'岁运与日柱天合地合成鸳鸯合，主和合婚缘','《三命通会·论妻妾》'),
+  baziRule('marry.yinXie','婚姻',20,F=>(F.isMale||!(F.hasCat('印星')&&F.tagGod('正印')==='忌'&&F.touCat('官杀')))?null:baziHit('印星泄官，夫星之力受泄，关系易生隔阂，宜多沟通','失',[['十神','印星'],['十神','官杀'],['运',F.word+F.gz]]),
+    '官生印而印为忌，夫星之力被印星泄去','《三命通会·论妻妾》；印星泄官为本站取法'),
+  baziRule('marry.dayHe','婚姻',20,F=>F.rel(2)!=='合'?null:(F.spouseXi?baziHit('夫妻宫逢合、配偶星为喜，婚缘可成、关系加深、家庭喜庆','得',[['宫位','日支'+F.N.dz],['关系','合'],['运支',F.z]]):baziHit('夫妻宫逢合，牵绊加深、关系易成难断','动',[['宫位','日支'+F.N.dz],['关系','合'],['运支',F.z]])),
+    '夫妻宫逢合主关系牵绊','《渊海子平·论婚姻》'),
+  baziRule('marry.dayAnHe','婚姻',20,F=>F.rel(2)!=='暗合'?null:baziHit('夫妻宫暗合，暗中有情、关系不明朗，防外缘牵绊','动',[['宫位','日支'+F.N.dz],['关系','暗合'],['运支',F.z]]),
+    '夫妻宫暗合主暗中牵连','《渊海子平·论婚姻》'),
+  baziRule('marry.dayChong','婚姻',20,F=>{
+      if(F.rel(2)!=='冲') return null;
+      const far=F.sha.indexOf('驿马')>=0?'或异地':'', ev=[['宫位','日支'+F.N.dz],['关系','冲'],['运支',F.z]];
+      return F.spouseJi?baziHit('夫妻宫逢冲、配偶星为忌，关系波动，防分离'+far,'失',ev):baziHit('夫妻宫逢冲，聚少离多'+far+'，防分离、居所变动','失',ev);
+    },'夫妻宫逢冲主关系动摇','《渊海子平·论婚姻》'),
+  baziRule('marry.dayXing','婚姻',20,F=>{
+      if(F.rel(2)!=='刑') return null;
+      const ev=[['宫位','日支'+F.N.dz],['关系','刑'],['运支',F.z]];
+      return F.spouseJi?baziHit('夫妻宫逢刑、配偶星为忌，防争执分手、旧事重提','失',ev):baziHit('夫妻宫逢刑，摩擦反复、关系不稳，防口舌旧事','失',ev);
+    },'夫妻宫逢刑主摩擦','《渊海子平·论婚姻》'),
+  baziRule('marry.dayHai','婚姻',20,F=>F.rel(2)!=='害'?null:baziHit('夫妻宫逢害，暗损隔阂、沟通不畅','失',[['宫位','日支'+F.N.dz],['关系','害'],['运支',F.z]]),
+    '夫妻宫逢害主暗损隔阂','《渊海子平·论婚姻》'),
+  baziRule('marry.dayPo','婚姻',20,F=>F.rel(2)!=='破'?null:baziHit('夫妻宫逢破，破耗离散、承诺易变','失',[['宫位','日支'+F.N.dz],['关系','破'],['运支',F.z]]),
+    '夫妻宫逢破主破耗离散','《渊海子平·论婚姻》'),
+  baziRule('marry.hongluan','婚姻',25,F=>F.sha.indexOf('红鸾')<0?null:baziHit('红鸾临运，婚缘动、婚姻喜庆','得',[['神煞','红鸾'],['运支',F.z]]),
+    '红鸾主婚喜','《星平会海》'),
+  baziRule('marry.tianxi','婚姻',25,F=>F.sha.indexOf('天喜')<0?null:baziHit('天喜临运，婚喜、添丁或家庭喜庆','得',[['神煞','天喜'],['运支',F.z]]),
+    '天喜主喜讯婚喜','《星平会海》'),
+  baziRule('marry.guchen','婚姻',30,F=>F.sha.indexOf('孤辰')<0?null:baziHit('孤辰临运，婚缘宜迟、独处多','失',[['神煞','孤辰'],['运支',F.z]]),
+    '孤辰主独立孤克','《三命通会·论孤辰寡宿》'),
+  baziRule('marry.guasu','婚姻',30,F=>F.sha.indexOf('寡宿')<0?null:baziHit('寡宿临运，婚缘宜迟、亲缘淡','失',[['神煞','寡宿'],['运支',F.z]]),
+    '寡宿主孤寡','《三命通会·论孤辰寡宿》'),
+  /* 感情 */
+  baziRule('love.taohua','感情',10,F=>F.sha.indexOf('桃花')<0?null:baziHit('桃花临运，情缘显露、异性缘增，防外缘牵扯','动',[['神煞','桃花'],['运支',F.z]]),
+    '桃花主情缘异性缘','《三命通会·卷三·论咸池》'),
+  baziRule('love.chong','感情',15,F=>(F.rel(2)==='冲'&&(F.sha.indexOf('桃花')>=0||F.sha.indexOf('红鸾')>=0))?baziHit('冲带桃花，感情易起波折、关系反复','失',[['宫位','日支'+F.N.dz],['关系','冲'],['神煞',F.sha.indexOf('桃花')>=0?'桃花':'红鸾'],['运支',F.z]]):null,
+    '桃花逢冲主情缘波动','《三命通会·卷三·论咸池》'),
+  baziRule('love.pian','感情',20,F=>{
+      const god=F.isMale?'偏财':'七杀', zheng=F.isMale?'正财':'正官';
+      if(!(F.has(god)&&F.tou(zheng))) return null;
+      const t=F.tagGod(god), p=F.pos(god);
+      const head=F.isMale?'异性缘、外缘多变化，防外缘牵扯':'偏缘之情多变化，防外缘牵扯';
+      const tail=t==='忌'?(F.isMale?'；为忌，感情牵扯、外缘耗神':'；为忌，冲突与压力并见'):(t==='喜'?'；为喜，机缘可进':'');
+      return baziHit(baziWithPos(god+'临运，'+head+tail, p),t==='忌'?'失':'动',[['十神',god],['运',F.word+F.gz]]);
+    },'正星已透之时，偏星临运主偏缘','《三命通会·卷三·论咸池》；正偏分域为本站取法'),
+  /* 家庭 */
+  baziRule('family.yearDong','家庭',10,F=>{
+      const r=F.rel(0);
+      if(r!=='冲'&&r!=='刑'&&r!=='害') return null;
+      return baziHit(F.band==='minor'?'祖辈宫动、家宅根基有变':'祖辈宫动，宜留意祖辈健康与家声','失',[['宫位','年支'+F.N.yz],['关系',r],['运支',F.z]]);
+    },'年柱为祖辈宫，逢冲刑害则祖辈宫动','《三命通会·论六亲》'),
+  baziRule('family.yearHe','家庭',10,F=>F.rel(0)!=='合'?null:baziHit('祖辈宫合，家宅和睦、长辈助力','得',[['宫位','年支'+F.N.yz],['关系','合'],['运支',F.z]]),
+    '年柱为祖辈宫，逢合主和睦','《三命通会·论六亲》'),
+  baziRule('family.monthChong','家庭',10,F=>F.rel(1)!=='冲'?null:baziHit(F.band==='minor'?'父母宫冲，家宅变动、学业心境易受扰':'父母宫冲，父母或居所易有变动，宜留意父母健康','失',[['宫位','月支'+F.N.mz],['关系','冲'],['运支',F.z]]),
+    '月柱为父母宫，逢冲则父母宫动','《三命通会·论六亲》'),
+  baziRule('family.monthHe','家庭',10,F=>F.rel(1)!=='合'?null:baziHit(F.band==='minor'?'父母宫合，家宅安宁、学业得靠':'父母宫合，家宅和睦、长辈助力','得',[['宫位','月支'+F.N.mz],['关系','合'],['运支',F.z]]),
+    '月柱为父母宫，逢合主家宅安宁','《三命通会·论六亲》'),
+  baziRule('family.monthXing','家庭',15,F=>F.rel(1)!=='刑'?null:baziHit('父母宫刑，家事摩擦、口舌是非','失',[['宫位','月支'+F.N.mz],['关系','刑'],['运支',F.z]]),
+    '月柱为父母宫，逢刑主家事摩擦','《三命通会·论六亲》'),
+  baziRule('family.monthHai','家庭',15,F=>F.rel(1)!=='害'?null:baziHit('父母宫害，暗损牵累、旧事反复','失',[['宫位','月支'+F.N.mz],['关系','害'],['运支',F.z]]),
+    '月柱为父母宫，逢害主暗损牵累','《三命通会·论六亲》'),
+  baziRule('family.piancai','家庭',20,F=>{
+      if(!F.stepMain.has('偏财')) return null;
+      const risk=(F.touCat('比劫')||F.lingCat('比劫'))&&F.hasCat('财星')&&F.z!==F.N.dz&&(F.muHit||F.kuHit||F.kong), ji=F.tagGod('偏财')==='忌', p=F.pos('偏财');
+      const text=risk?'偏财受比劫争，父辈财务、高风险投资或借贷易受损':(ji?'偏财为忌，宜留意父辈健康与财务，防代际耗财':'偏财得引，父辈助力、财务之事可期');
+      return baziHit(baziWithPos(text, p),(risk||ji)?'失':'得',[['十神','偏财'],['运',F.word+F.gz]]);
+    },'偏财为父，偏财临运主父辈之事','《三命通会·论六亲》；偏财受比劫争主父辈财务高风险投资易损为本站取法'),
+  baziRule('family.zhengyin','家庭',20,F=>{
+      if(!F.stepMain.has('正印')) return null;
+      const ji=F.tagGod('正印')==='忌', p=F.pos('正印');
+      const text=ji?'正印为忌，宜留意母辈健康与文书':'正印得引，母辈、文书、房产之事可期';
+      return baziHit(baziWithPos(text, p),ji?'失':'得',[['十神','正印'],['运',F.word+F.gz]]);
+    },'正印为母，正印临运主母辈之事','《三命通会·论六亲》'),
+  baziRule('family.bi','家庭',25,F=>{
+      const god=F.stepMain.has('比肩')?'比肩':(F.stepMain.has('劫财')?'劫财':'');
+      if(!god) return null;
+      const ji=F.tagOfGod(god)==='忌', p=F.pos(god);
+      return baziHit(baziWithPos(god+'得引，手足、同辈之事易动'+(ji?'；比劫为忌，竞争分合、往来耗神':'；比劫为喜，得同辈助力'), p),ji?'失':'得',[['十神',god],['运',F.word+F.gz]]);
+    },'比劫为手足同辈，比劫临运主同辈之事','《三命通会·论六亲》'),
+  baziRule('family.sangdiao','家庭',30,F=>{
+      const s=F.sha.indexOf('丧门')>=0?'丧门':(F.sha.indexOf('吊客')>=0?'吊客':'');
+      const hit=F.zrel.filter(r=>(r.i===0||r.i===1)&&['冲','刑','害'].indexOf(r.rel)>=0);
+      return (s&&F.band==='adult'&&hit.length)?baziHit(s+'临运，'+BAZI_PAL[hit[0].i]+'支'+hit[0].rel+'，谨防长辈健康、丧吊之事','失',[['神煞',s],['宫位',BAZI_PAL[hit[0].i]+'支'+hit[0].pz],['关系',hit[0].rel],['运支',F.z]]):null;
+    },'丧门吊客主孝服丧吊，小煞须祖辈宫父母宫动方显','《渊海子平》流年神煞'),
+  baziRule('family.pima','家庭',30,F=>{
+      const hit=F.zrel.filter(r=>(r.i===0||r.i===1)&&['冲','刑','害'].indexOf(r.rel)>=0);
+      return (F.band==='adult'&&F.sha.indexOf('披麻')>=0&&hit.length)?baziHit('披麻临运，'+BAZI_PAL[hit[0].i]+'支'+hit[0].rel+'，长辈孝服之忧、宜慎','失',[['神煞','披麻'],['宫位',BAZI_PAL[hit[0].i]+'支'+hit[0].pz],['关系',hit[0].rel],['运支',F.z]]):null;
+    },'披麻主孝服，小煞须祖辈宫父母宫动方显','《渊海子平》流年神煞'),
+  baziRule('family.timeDong','家庭',20,F=>(F.band==='adult'&&(F.rel(3)==='冲'||F.rel(3)==='刑'))?baziHit('子女宫动，子女缘有波动','失',[['宫位','时支'+F.N.tz],['关系',F.rel(3)],['运支',F.z]]):null,
+    '时柱为子女宫，逢冲刑则子女宫动','《三命通会·论子息》'),
+  baziRule('family.timeHe','家庭',20,F=>(F.band==='adult'&&F.rel(3)==='合')?baziHit('子女宫合，子女事有喜、添丁之应','得',[['宫位','时支'+F.N.tz],['关系','合'],['运支',F.z]]):null,
+    '时柱为子女宫，逢合主子女之喜','《三命通会·论子息》'),
+  baziRule('family.child','家庭',30,F=>{
+      if(F.band!=='adult') return null;
+      const gods=F.isMale?['七杀','正官']:['伤官','食神'];
+      const god=gods.filter(g=>F.stepMain.has(g))[0];
+      if(!god) return null;
+      const ji=F.tagOfGod(god)==='忌', p=F.pos(god);
+      return baziHit(baziWithPos(god+'临运，子女星得引，生育或子女之事可期；'+god+(ji?'为忌，子女养育多操心':'为喜，子女助力可期'), p),ji?'失':'得',[['十神',god],['运',F.word+F.gz]]);
+    },'男以官杀为子女星，女以食伤为子女星','《三命通会·论子息》'),
+  /* 迁移 */
+  baziRule('move.yima','迁移',10,F=>{
+      if(F.sha.indexOf('驿马')<0) return null;
+      const tags=['驿马'];
+      if(F.zrel.some(r=>r.rel==='冲')) tags.push('逢冲');
+      if(F.has('七杀')&&F.tagGod('七杀')==='忌') tags.push('七杀');
+      if(F.renChongXing(F.N.yangren)) tags.push('羊刃');
+      if(F.renChongXing(F.N.xueren)) tags.push('血刃');
+      if(F.sha.indexOf('劫煞')>=0) tags.push('劫煞');
+      if(F.sha.indexOf('灾煞')>=0) tags.push('灾煞');
+      if(tags.length>1) return baziHit(tags.join('、')+'叠加，出行交通宜慎、防磕碰','失',[['神煞','驿马'],['运支',F.z]]);
+      return baziHit(F.band==='minor'?'驿马临运，居所或就学环境易有变动、出行增多':'驿马临运，出差、搬迁或远行易见','动',[['神煞','驿马'],['运支',F.z]]);
+    },'驿马主奔驰远行，叠冲煞主出行宜慎','《三命通会·论驿马》'),
+  baziRule('move.sisheng','迁移',20,F=>{
+      const hit=F.zrel.filter(r=>r.rel==='冲'&&((F.z==='寅'&&r.pz==='申')||(F.z==='申'&&r.pz==='寅')||(F.z==='巳'&&r.pz==='亥')||(F.z==='亥'&&r.pz==='巳')));
+      return hit.length?baziHit('四生之冲临运，出行变动、车马之扰，远途宜慎','失',[['宫位',BAZI_PAL[hit[0].i]+'支'+hit[0].pz],['关系','冲'],['运支',F.z]]):null;
+    },'寅申巳亥为四生之地，冲之主道路车马之动','《三命通会·论驿马》'),
+  /* 官非 */
+  baziRule('dispute.goujiao','官非',22,F=>{
+      const s=F.sha.indexOf('勾煞')>=0?'勾煞':(F.sha.indexOf('绞煞')>=0?'绞煞':'');
+      return (s&&F.disputeBase)?baziHit(s+'临运又逢'+F.disputeWhy+'，合同牵连、口舌是非宜防','失',[['神煞',s],['引动',F.disputeWhy],['运支',F.z]]):null;
+    },'勾绞主合同牵连口舌，小煞须逢刑忌方显','《三命通会·卷三·论勾绞》'),
+  baziRule('dispute.guanfu','官非',22,F=>(F.sha.indexOf('官符')>=0&&F.disputeBase)?baziHit('官符临运又逢'+F.disputeWhy+'，文书词讼宜审','失',[['神煞','官符'],['引动',F.disputeWhy],['运支',F.z]]):null,
+    '官符主词讼，小煞须逢刑忌方显','《三命通会·卷三·总论诸神煞》'),
+  baziRule('dispute.tianluo','官非',22,F=>(F.isMale&&(F.z==='戌'||F.z==='亥')&&F.disputeBase)?baziHit('天罗临运又逢'+F.disputeWhy+'，困滞网罗、官非口舌宜防','失',[['神煞','天罗'],['引动',F.disputeWhy],['运支',F.z]]):null,
+    '戌亥为天罗，男命忌之，小煞须逢刑忌方显','《三命通会·论天罗地网》'),
+  baziRule('dispute.diwang','官非',22,F=>(!F.isMale&&(F.z==='辰'||F.z==='巳')&&F.disputeBase)?baziHit('地网临运又逢'+F.disputeWhy+'，拘束困顿、官非牵连宜防','失',[['神煞','地网'],['引动',F.disputeWhy],['运支',F.z]]):null,
+    '辰巳为地网，女命忌之，小煞须逢刑忌方显','《三命通会·论天罗地网》'),
+  baziRule('dispute.xingDay','官非',18,F=>(F.xing.length&&F.rel(2)==='冲')?baziHit('三刑逢冲又冲日支，职场人事、上级施压、合同纠纷宜防','失',[['关系','三刑逢冲'],['宫位','日支'+F.N.dz],['运支',F.z]]):null,
+    '三刑逢冲又冲日支，主刑伤官非','《三命通会·论刑》；职场上级施压为本站取法'),
+  baziRule('dispute.xing','官非',20,F=>(F.xing.length&&F.rel(2)!=='冲')?baziHit('三刑逢冲，刑伤官非、诉讼纠纷','失',[['关系','三刑逢冲'],['运支',F.z]]):null,
+    '三刑逢冲主刑伤官非','《三命通会·论刑》'),
+  baziRule('dispute.shangguan','官非',25,F=>(F.has('伤官')&&F.tou('正官')&&F.tagGod('正官')==='喜')?baziHit('伤官见官，恃才犯上、官非口舌','失',[['十神','伤官'],['十神','正官'],['运',F.word+F.gz]]):null,
+    '伤官见官为祸百端','《渊海子平·论伤官》'),
+  baziRule('dispute.guanJi','官非',25,F=>(F.hasCat('官杀')&&F.tagGod('正官')==='忌'&&!F.natalCat('印星'))?baziHit('官杀为忌又无印化，是非纠缠、防刑责加身','失',[['十神','官杀'],['十神','印星'],['运',F.word+F.gz]]):null,
+    '官杀为忌无印化则攻身','《三命通会·论官杀》'),
+  baziRule('dispute.xingHai','官非',30,F=>{
+      if(!F.disputeBase) return null;
+      const hit=F.zrel.filter(r=>(r.i===1||r.i===2)&&(r.rel==='刑'||r.rel==='害'));
+      return hit.length?baziHit('又逢'+F.disputeWhy+'，月日支刑害，合同文书、诉讼纠纷宜审条款','失',[['引动',F.disputeWhy]].concat(hit.map(r=>['宫位',BAZI_PAL[r.i]+'支'+r.pz]),[['关系',hit[0].rel],['运支',F.z]])):null;
+    },'刑害主是非牵连，须官非之势方显','《三命通会·论刑》'),
+  /* 健康 */
+  baziRule('health.wx','健康',10,F=>{
+      const el=F.strong, ji=el.filter(w=>F.tag(w)==='忌'), xi=el.filter(w=>F.tag(w)==='喜');
+      if(ji.length) return baziHit(ji.map(w=>w+'为忌，主'+F.organ(w)+'压力').join('；')+'，宜调护','失',ji.map(w=>['五行',w]).concat([['运',F.word+F.gz]]));
+      if(xi.length) return baziHit(xi.map(w=>w+'为喜得引，'+F.organ(w)+'得养').join('；'),'得',xi.map(w=>['五行',w]).concat([['运',F.word+F.gz]]));
+      return null;
+    },'五行配五脏，岁运所临五行为忌则其脏受压','《滴天髓·疾病》《三命通会·论疾病》'),
+  baziRule('health.pianyin','健康',20,F=>(F.stepMain.has('偏印')&&F.tagGod('偏印')==='忌')?baziHit('偏印为忌，思虑偏多、睡眠易浅','失',[['十神','偏印'],['运',F.word+F.gz]]):null,
+    '偏印主思虑，为忌则思虑过度','《三命通会·论疾病》'),
+  baziRule('health.shishang','健康',20,F=>{
+      const god=F.stepMain.has('伤官')?'伤官':(F.stepMain.has('食神')?'食神':'');
+      return (god&&F.tagOfGod(god)==='忌')?baziHit(god+'为忌，情绪起伏、表达压抑','失',[['十神',god],['运',F.word+F.gz]]):null;
+    },'食伤主表达，为忌则情绪压抑','《三命通会·论疾病》'),
+  baziRule('health.bingfu','健康',20,F=>{
+      if(F.sha.indexOf('病符')<0) return null;
+      const ji=F.strong.filter(w=>F.tag(w)==='忌');
+      return ji.length?baziHit('病符临运，'+ji.join('、')+'为忌，旧疾宜复查','失',[['神煞','病符'],['五行',ji[0]],['运支',F.z]]):null;
+    },'病符主旧疾，小煞须忌神同临方显','《三命通会·卷三·总论诸神煞》'),
+  baziRule('health.risk','健康',30,F=>{
+    /* 驿马叠煞之交通风险由迁移域出句，此处只述血光外伤之属 */
+    const rk=F.risk.filter(r=>r.indexOf('驿马')<0);
+    if(!rk.length) return null;
+    return baziHit(rk.join('、')+'，'+(F.band==='minor'?'儿童青少年防跌撞烫伤与运动损伤':'血光外伤宜防，剧烈运动与劳作皆宜有度'),'失',rk.map(r=>['引动',r]).concat([['运支',F.z]]));
+  },'羊刃血刃逢冲刑主血光，七杀无制攻身','《三命通会·卷三·论羊刃》《三命通会》血刃歌诀《滴天髓·疾病》'),
+  baziRule('health.muTu','健康',35,F=>(F.band==='adult'&&F.dwx==='土'&&F.elements.indexOf('木')>=0&&F.tag('木')==='忌')?baziHit('木旺克土，防肝风内动、脑血管与脾胃之患，血压宜常查','失',[['五行','木'],['五行','土'],['运',F.word+F.gz]]):null,
+    '木旺克土，土主脾胃','《滴天髓·疾病》；肝风脑血管为本站取法')
+];
+if(typeof window!=='undefined') window.BAZI_EVENT_MATRIX=BAZI_EVENT_MATRIX;
+if(typeof window!=='undefined') window.BAZI_DOMAINS=BAZI_DOMAINS;
 /* ---------- 十神类映射唯一真源 ----------
  * 十神→类（比肩、劫财→比劫…）与 十神类→五行（比劫=日主、印星=生我、食伤=我生、财星=我克、官杀=克我）
  * 只在此定义一次；bazi-duanyu.js / bazi-core.js 等一律引用本真源（window.catToWx / 词法 TEN_CLASS），
@@ -262,7 +637,7 @@ function wuShuDun(dayGan, zhiIdx){
 
 /* ---------- 早晚子时修正 ----------
    入参 (y,m,d,h,mi) 为真太阳时刻（装配序：夏令折算、太阳时校正在前，本函数居后判定）。
-   子时窗口为 23:00–01:00，日柱归属两派只在 23 点一侧分歧：
+   子时范围为 23:00–01:00，日柱归属两派只在 23 点一侧分歧：
      晚子时(late，子初换日)：23:00–24:00 归次日，日柱、时柱均按次日日干遁。
      早子时(early，子正换日)：23:00–24:00 归当日，时柱按当日日干遁子。
    00:00–01:00 两派日柱同为当日（该子时起于前夜 23 点、归于本日），故 00 时段不做任何改写；
@@ -469,7 +844,7 @@ const TUI_SHEN_RI=['壬辰','壬戌','戊辰','戊戌'];
 // 全表：子平外格之主要者，凡命局符合即识别，供格局喜用行补充标注（不覆盖正格、变格取格）。
 const ZAGE_DEF=[
   // pri=成格严格度（成格条件越苛刻、越贵，主格越优先）：三合、看全柱贵格高，仅日柱离散格低
-  {n:'魁罡格', pri:10, d:['庚戌','庚辰','壬辰','戊戌'], xi:'印星、比劫', ji:'财星、官杀', yun:'喜身强运任之，忌财官显露、刑冲克破', note:'刚烈果决、掌权持重；喜身强、印比助。'},
+  {n:'魁罡格', pri:10, c:BZ=>{ const day=BZ.gans[2]+BZ.zhis[2]; if(['庚戌','庚辰','壬辰','戊戌'].indexOf(day)<0) return false; const wx=GAN_WX[BZ.dayGan], cai=WX_KE[wx], guan=Object.keys(WX_KE).find(w=>WX_KE[w]===wx); const has=(arr)=>arr.some(g=>GAN_WX[g]===cai||GAN_WX[g]===guan)||BZ.zhis.some(z=>(HIDE[z]||[]).some(h=>GAN_WX[h]===cai||GAN_WX[h]===guan)); return !has(BZ.gans); }, xi:'印星、比劫', ji:'财星、官杀', yun:'喜身强运任之，忌财官显露、刑冲克破', note:'刚烈果决、掌权持重；喜身强、印比助；财官显露则不入此格。'},
   {n:'金神格', pri:10, d:['乙丑','己巳','癸酉'], xi:'火', ji:'水', yun:'行火乡最吉，水乡则凶', note:'刚毅武贵、性烈。'},
   {n:'壬骑龙背格', pri:20, c:BZ=>BZ.dayGan==='壬'&&(BZ.zhis[3]==='辰'||BZ.zhis.filter(z=>z==='辰').length>=2)&&BZ.zhis[1]!=='辰', xi:'比劫、印星', ji:'财星、官杀', yun:'喜寅辰拱合，忌戌亥冲破', note:'壬日见辰（辰多尤妙），龙背驼财官。'},
   {n:'六乙鼠贵格', pri:28, c:BZ=>BZ.dayGan==='乙'&&BZ.zhis[3]==='子'&&BZ.zhis.indexOf('午')<0, xi:'印星', ji:'官杀', yun:'贵在子，忌午冲丑绊', note:'乙日子时，鼠贵暗合申中庚官；喜子水清贵。'},
@@ -493,7 +868,7 @@ const ZAGE_DEF=[
   {n:'飞天禄马格', pri:20, d:['庚子','壬子','辛亥','癸亥'], xi:'比劫、印星', ji:'财星、官杀', yun:'喜冲，忌实忌合', note:'庚壬辛亥癸坐子亥，冲出巳中丙戊官杀（飞天禄马）；喜局中无子绊。'},
   {n:'六阴朝阳格', pri:20, c:BZ=>BZ.dayGan==='辛'&&BZ.zhis[3]==='子', xi:'食伤', ji:'官杀', yun:'朝阳喜清，忌午冲丑绊', note:'辛日子时（戊子时），朝阳（巳中丙官）；喜水局清。'},
   {n:'六甲趋乾格', pri:20, c:BZ=>BZ.dayGan==='甲'&&(BZ.zhis[3]==='亥'||BZ.zhis.filter(z=>z==='亥').length>=2)&&BZ.zhis[1]!=='亥', xi:'印星', ji:'食伤', yun:'亥为天门，喜润忌刑冲', note:'甲日见亥（亥为乾），趋乾得贵。'},
-  {n:'六壬趋艮格', pri:20, c:BZ=>BZ.dayGan==='壬'&&(BZ.zhis[3]==='寅'||BZ.zhis.filter(z=>z==='寅').length>=2)&&BZ.zhis[1]!=='寅', xi:'食伤', ji:'印星', yun:'寅为艮山，喜木生忌申', note:'壬日见寅（寅为艮），趋艮得禄。'},
+  {n:'六壬趋艮格', pri:20, c:BZ=>BZ.dayGan==='壬'&&(BZ.zhis[3]==='寅'||BZ.zhis.filter(z=>z==='寅').length>=2)&&BZ.zhis[1]!=='寅'&&BZ.zhis.indexOf('申')<0&&BZ.zhis.indexOf('巳')<0, xi:'食伤', ji:'印星', yun:'寅为艮山，喜木生忌申', note:'壬日见寅（寅为艮），趋艮得禄；寅逢申冲、巳刑则格破。'},
   {n:'勾陈得位格', pri:20, c:BZ=>BZ.dayGan==='戊'&&['寅','卯','辰'].indexOf(BZ.zhis[2])>=0&&['寅','卯','辰'].indexOf(BZ.zhis[1])<0, xi:'官杀', ji:'比劫', yun:'土得位喜木疏', note:'戊日坐寅卯辰（勾陈得位），土临东方得用。'},
   {n:'玄武当权格', pri:32, c:BZ=>['壬','癸'].indexOf(BZ.dayGan)>=0&&['申','子','辰'].every(z=>BZ.zhis.indexOf(z)>=0), xi:'水', ji:'土', yun:'水得位喜纯忌壅', note:'壬癸日得申子辰水局（玄武当权），润下得势。'}
 ];
@@ -1465,7 +1840,7 @@ const NAYIN_REL_MEAN = {
   '生日主':{base:'纳音之气生日主，如母之养子，主得外助、根基有养',career:'纳音生日主，事业得滋养、根基稳、贵人暗助',marry:'配偶宫纳音生日主，关系得助、对方滋养自身',health:'纳音生日主，体质得补、先天得养',family:'纳音生日主，家运得补、祖荫有情',src:'本站依古法推演'},
   '克日主':{base:'纳音之气克日主，如官之制身，主受制、须自强调和',career:'纳音克日主，事业有制、压力偏重，宜以实力化解',marry:'配偶宫纳音克身，配偶气质偏冷、关系对日主有约束，宜温润调和',health:'纳音克日主，体质受制、宜养护',family:'纳音克日主，家运有制、宜以和济之',src:'本站依古法推演'},
   '日主所生':{base:'日主之纳音生外，主付出、泄耗，宜量力而为',career:'日主纳音生外，事业多付出、利创造开拓',marry:'日主生配偶宫纳音，关系中日主多付出、易为对方耗神',health:'纳音泄日主，精力多耗、宜节劳',family:'日主纳音生家，为家付出、宜量力',src:'本站依古法推演'},
-  '日主所克':{base:'日主之纳音克外，主得制、驾驭，宜防独断',career:'日主纳音克外，事业可驾驭掌控、宜掌主导',marry:'日主克配偶宫纳音，关系中日主占主导、注意不要独断',health:'纳音为日主所克，体气易过用、宜疏泄有度',family:'日主纳音制家，家计由己主导、宜宽和',src:'本站依古法推演'},
+  '日主所克':{base:'日主之纳音克外，主得制、驾驭，宜防独断',career:'日主纳音克外，事业可驾驭掌控、宜掌主导',marry:'日主克配偶宫纳音，关系中日主占主导、注意不要独断',health:'纳音为日主所克，体气易过用、宜疏泄有度',family:'日主纳音制家，家计由自身主导、宜宽和',src:'本站依古法推演'},
   '比和':{base:'纳音与日主同气，主同气相扶、相处平顺',career:'纳音与日主比和，事业平稳、同气相助',marry:'配偶宫纳音与日主比和，相处平顺',health:'纳音与日主比和，体质平和、以常养为要',family:'纳音与日主比和，家运平顺、亲缘和合',src:'本站依古法推演'}
 };
 /* 纳音六亲宫 顶层真源表：禄命古法以年命纳音为身，四柱纳音分主四宫。
@@ -1481,17 +1856,17 @@ const NAYIN_GONG_MEAN = {
   月:{ '生我':{gong:'父母兄弟之纳音生助年命，青年得家荫、根基有扶', stage:'月柱纳音生助年命，青年得荫助、根基有扶，利技艺学业起步'},
        '我生':{gong:'年命生及父母兄弟之纳音，青年多付出、根基荫及亲长', stage:'年命生及月柱纳音，青年多付出、宜稳扎积累'},
        '克我':{gong:'父母兄弟之纳音克年命，青年家计有制、宜自持自立', stage:'月柱纳音克年命，青年有制、宜自持自立'},
-       '我克':{gong:'年命克父母兄弟之纳音，青年由己主导、亲长从己意', stage:'年命克月柱纳音，青年由己主导、宜主动开拓'},
+       '我克':{gong:'年命克父母兄弟之纳音，青年由自身主导、亲长顺其意', stage:'年命克月柱纳音，青年由自身主导、宜主动开拓'},
        '比和':{gong:'父母兄弟之纳音与年命同气，青年平顺、亲缘和合', stage:'月柱纳音与年命同气，青年平顺、宜顺势经营'} },
-  日:{ '生我':{gong:'夫妻宫纳音生助年命，配偶之质补己、婚姻有助'},
-       '我生':{gong:'年命生及夫妻宫纳音，婚姻中己多付出、易为对方费心'},
+  日:{ '生我':{gong:'夫妻宫纳音生助年命，配偶之质补益自身、婚姻有助'},
+       '我生':{gong:'年命生及夫妻宫纳音，婚姻中自身多付出、易为对方费心'},
        '克我':{gong:'夫妻宫纳音克年命，配偶气质偏制、宜温润调和'},
-       '我克':{gong:'年命克夫妻宫纳音，婚姻中己占主导、宜防独断'},
+       '我克':{gong:'年命克夫妻宫纳音，婚姻中自身占主导、宜防独断'},
        '比和':{gong:'夫妻宫纳音与年命同气，相处平顺、缘分稳固'} },
   时:{ '生我':{gong:'子息之纳音生助年命，晚运得子女之益、根基延于后', stage:'时柱纳音生助年命，晚运得益助、宜守成'},
        '我生':{gong:'年命生及子息之纳音，晚年为子女付出、荫及后代', stage:'年命生及时柱纳音，晚年多付出、宜量力'},
        '克我':{gong:'子息之纳音克年命，晚运有制、宜循序交接', stage:'时柱纳音克年命，晚运有制、宜沉潜蓄势'},
-       '我克':{gong:'年命克子息之纳音，晚年由己主导、子息从己意', stage:'年命克时柱纳音，晚年由己主导、宜早作布局'},
+       '我克':{gong:'年命克子息之纳音，晚年由自身主导、子息顺其意', stage:'年命克时柱纳音，晚年由自身主导、宜早作布局'},
        '比和':{gong:'子息之纳音与年命同气，晚运平顺、嗣息和合', stage:'时柱纳音与年命同气，晚运平顺、宜沉淀蓄养'} }
 };
 if(typeof window!=='undefined'){ window.SHA_MEAN=SHA_MEAN; window.CS_MEAN_ALL=CS_MEAN_ALL; window.NAYIN_REL_MEAN=NAYIN_REL_MEAN; window.NAYIN_GONG_MEAN=NAYIN_GONG_MEAN; window.GAN_NATURE=GAN_NATURE; window.WX_SIXIANG=WX_SIXIANG; }
@@ -1725,7 +2100,6 @@ const GE_USE = {
   '偏财格':{xi:'食伤、官杀',ji:'比劫分财'},
   '建禄格':{xi:'财官食伤',ji:'比劫争财、无财官则孤'},
   '羊刃格':{xi:'官杀制刃、食伤泄秀',ji:'刑冲重刃、无制则凶'},
-  '羊刃格之禄前一辰说':{xi:'官杀制刃、食伤泄秀',ji:'刑冲重刃、无制则凶'},
   '月劫格':{xi:'财官食伤（禄劫同途，与建禄格同参）',ji:'比劫争财、无财官则孤'}
 };
 /* 格局成败救应（《子平真诠·论格局》）：成格者用神透干得根、相神护持；破格者用神被伤，
@@ -1745,7 +2119,6 @@ const GE_BREAK = {
   '偏财格':[{po:'比劫', why:'比劫分财', jiu:'官杀', how:'官杀制劫护财'}],
   '建禄格':[{po:'比劫', why:'比劫争财，禄无所用', jiu:'官杀', how:'官杀制劫，禄归财官之用'}],
   '羊刃格':[{po:'比劫', why:'刃无制而刑冲', jiu:'官杀', how:'官杀制刃'}],
-  '羊刃格之禄前一辰说':[{po:'比劫', why:'刃无制而刑冲', jiu:'官杀', how:'官杀制刃'}],
   '月劫格':[{po:'比劫', why:'比劫争财，劫无所用', jiu:'官杀', how:'官杀制劫，劫归财官之用'}]
 };
 const BZ_QUOTE = {
@@ -1791,7 +2164,9 @@ const BZ_BASIS = {
   geConcl: '本站经验口径：变格优先于杂格、杂格优先于月令正格，为本站取格次序，非典籍原文。',
   geOuter: '本站经验口径：外格成格即定层次，为本站归纳；专旺、化气、从格、两气成象之格义分别取义《三命通会》专旺五行格与化气格、《渊海子平》从格、《滴天髓》两神成象。',
   geLevelOuter: '本站经验口径：外格成格即定层次、破格之患在岁运逆其势，为本站取义；外格格义见《三命通会》专旺五行格与化气格、《渊海子平》从格、《滴天髓》两神成象。',
-  geUsePos: '典籍有据：《子平真诠·论格局》成格者用神透干得根、相神护持；透干与得根之查为本站按此义落地。',
+  geUsePos: '典籍有据：《子平真诠·论格局》成格者用神透干得根、相神护持；透干与得根之查为本站依此义取法。',
+  yinHeavy: '原则可考：印重身强者，印多为病，取财制印、食伤泄秀；官杀生印，不取为喜。取义《滴天髓》旺衰与病药、《子平真诠·论印》。',
+  caiWeak: '原则可考：财多身弱者，财多为病，取印比扶身；官杀克身、食伤泄身，不取为喜。取义《滴天髓》旺衰与病药、《子平真诠·论财》。',
   gePo: '本站经验口径：破格取义《子平真诠·论格局》用神被伤；成势门槛为破神透干或得根且其五行在局中两位以上，数值与门槛为本站经验取值。',
   geJiu: '原则可考：《子平真诠·论格局》有救则败而复成、无救则格破无用；本站取法：有救、救而力弱、救而不行、无救四等与门槛为 AI 与站长多轮推论设定，典籍只分有救无救。',
   geLevel: '本站经验口径：成格、破格、半成格、待成格之对应关系为本站归纳，概念本《子平真诠·论格局》成格与破格之说。',
@@ -1801,10 +2176,11 @@ const BZ_BASIS = {
   synRuling: '本站经验口径：外格顺势、杂格本格喜忌、调候相左按调候裁决分档、病药相左按病神三见及以上去病为先、余者扶抑为主，为本站默认裁断次序；调候与扶抑之主从取义《穷通宝鉴》冬夏调候为急与《子平真诠》格局顺逆。',
   yunXiJi: '本站经验口径：行运翻转则用翻转后喜忌、否则用原局综合喜忌，为本站随运取用口径；翻转判据见随运扶抑净值与缓冲带。',
   yunCount: '原则可考：典籍岁运只论生克喜忌，无计数评级；本站取法：天干一字与地支藏干各一字逐字计，属喜加一、属忌加一，为 AI 与站长多轮推论设定。',
+  yunMonth: '原则可考：月令为月之纲，《子平真诠·论用神》八字用神专求月令；本站取法：流月地支本气在逐字计数之外再加两分，即月令按三倍计，为 AI 与站长多轮推论设定。',
   yunBase: '原则可考：典籍岁运吉凶为定性判断，无计数界线；本站取法：忌神计数为零且喜神计数大于零为吉，喜神计数为零且忌神计数大于零为凶，余为平，为 AI 与站长多轮推论设定。',
   yunChong: '本站经验口径：用神之根逢冲且判根基动荡时，吉或平降为中，为本站岁运降档规则。',
-  yunQuJi: '本站经验口径：冲去忌神之根为去病，平且喜神计数大于零升吉、凶降平，冲用神之根时不叠用，为本站岁运升降规则。',
-  yunRating: '原则可考：冲用神之根、去病之吉的取义见《子平真诠》与《滴天髓》岁运诸论；本站取法：基础评级经两条修正后定级，修正幅度为 AI 与站长多轮推论设定。'
+  yunQuJi: '本站经验口径：冲去忌神之根为忌神受冲，平且喜神计数大于零升吉、凶降平，冲用神之根时不叠用，为本站岁运升降规则。',
+  yunRating: '原则可考：冲用神之根、忌神受冲的取义见《子平真诠》与《滴天髓》岁运诸论；本站取法：基础评级经两条修正后定级，修正幅度为 AI 与站长多轮推论设定。'
 };
 /* ---------- 调候具体干支取法（《穷通宝鉴》四时取用）常量 ---------- */
 // 按月令给出调候优先天干序列（粗表）：冬用丙(太阳)暖，夏用壬(江河)润，春秋酌情。
@@ -2244,7 +2620,7 @@ function baziAnalysis(BZ){
     // 连环相战化解顺序：按凶度排序，共用通关者一举两得
     tong.order = wars.map(w2=>{ const m=WX_SHENG[w2.a]; return {war:`${w2.a}克${w2.b}（${w2.ma}、${w2.mb}）`, mediator:m, sameAsPrimary:(m===mid)}; });
   }
-  let geName, geGan;
+  let geName, geGan, geNameNote='';
   const geCriterion=[];
   /* 月支本气为比肩、劫财（非禄非刃）者，子平通称月劫格（禄劫一系：建禄、月刃、月劫）。
      本气取格与司令取格两路同用此名，免同一盘因透干路径不同而两名；
@@ -2252,10 +2628,10 @@ function baziAnalysis(BZ){
   const geNameOf = tg => (tg==='比肩'||tg==='劫财') ? '月劫格' : tg+'格';
   if(mz===LU[dg]) geName='建禄格';
   /* 羊刃格按阴阳干分列：五阳干两说同支，月支为刃即出羊刃格；
-     五阴干不入五阴干无刃说，唯禄前一辰说立刃，出羊刃格之禄前一辰说。
-     两说共用一套阳干刃支，分歧只在阴干立不立刃，阴干之刃支亦唯禄前一辰说有之。 */
+     五阴干不入五阴干无刃说，唯禄前一辰说立刃，仍以羊刃格为名，取法在格下注明，
+     不把“禄前一辰说”抬进格名。两说共用一套阳干刃支，分歧只在阴干立不立刃。 */
   else if(mz===REN_WUYIN[dg]) geName='羊刃格';
-  else if(mz===REN_LUQIAN[dg]) geName='羊刃格之禄前一辰说';
+  else if(mz===REN_LUQIAN[dg]){ geName='羊刃格'; geNameNote='辛金戌月，按禄前一辰取刃；阴干另有帝旺取刃一说，本站从禄前一辰说。'; }
   else {
     // 取格：月令藏干透出者取格（《子平真诠》月令为用神所出）。本气透干恒取本气；
     // 本气不透而人元司令（当值藏干）透干时，以司令取格（中气、余气格），司令不当值的中气透干不在此列，
@@ -2273,13 +2649,36 @@ function baziAnalysis(BZ){
     }
   }
   geCriterion.push({key:'取格（月令）', basis:BZ_BASIS.geMonth, input:{monthZhi:mz, dayGan:dg, monthMainQi:mbWx, benGan:(HIDE[mz]||[mz])[0], siGan:(si&&si.gan)||null, gans, lu:LU[dg], renWuyin:REN_WUYIN[dg], renLuqian:REN_LUQIAN[dg], geGan:geGan||null},
-    threshold:'月支为日主临官取建禄格；月支为阳干之刃取羊刃格；月支为阴干禄前一辰之刃取羊刃格之禄前一辰说；余者本气透干取本气，本气不透而司令透干取司令，否则依本气',
+    threshold:'月支为日主临官取建禄格；月支为阳干之刃取羊刃格；月支为阴干禄前一辰之刃亦取羊刃格，取法在格下注明；余者本气透干取本气，本气不透而司令透干取司令，否则依本气',
     result:{geName, geGan:geGan||null}});
   let geUse=GE_USE[geName]||{xi:'依格局而定',ji:'依格局而定'};
   // 身强身弱属状态而非喜用条目，随本盘强弱动态叠加，不作格局喜用表的固定项。
   // 格局喜用只表格局本身的十神、五行喜忌；身弱由本处按实际强弱动态叠加（身强则不显示身弱）。外格在下面会重建 geUse，此处叠加不生效。
   if(weak && geUse.xi && geUse.xi.indexOf('身弱')<0){
     geUse={xi: geUse.xi+'（身弱，喜用之外须兼用印比扶身，方堪任财官）', ji: geUse.ji};
+  }
+  /* 印重身强：正印、偏印格而印星两位以上、日主身强或中和偏强，印多为病；
+     取财制印、食伤泄秀，官杀生印不取为喜。 */
+  const _yinWxOf=(()=>{ for(const w in WX_SHENG) if(WX_SHENG[w]===dwx) return w; return null; })();
+  const _killWxOf=(()=>{ for(const w in WX_KE) if(WX_KE[w]===dwx) return w; return null; })();
+  const _yinAll=wxCountAll(gans,zhis)[_yinWxOf]||0;
+  const _yinHeavy=(geName==='正印格'||geName==='偏印格')&&(strength==='身强'||strength==='中和偏强')&&(_yinAll>=2);
+  if(_yinHeavy){
+    geUse=geName==='正印格'
+      ? {xi:'财星（财制印）、食伤（泄秀）',ji:'印星（印重）、比劫（帮身）'}
+      : {xi:'财星（制枭）、食伤（泄秀）',ji:'印星（印重）、比劫（帮身）'};
+    geCriterion.push({key:'印重身强取用',basis:BZ_BASIS.yinHeavy,input:{geName,strength,yinWx:_yinWxOf,yinCnt:_yinAll},
+      threshold:'正印、偏印格而身强印重者，印多为病，取财制印、食伤泄秀；官杀生印不取为喜',result:{xi:geUse.xi,ji:geUse.ji}});
+  }
+  /* 财多身弱：正财、偏财格而财星两位以上、日主身弱或中和偏弱，财多为病；
+     取印比扶身，官杀克身、食伤泄身不取为喜。 */
+  const _wealthWxOf=WX_KE[dwx];
+  const _caiAll=wxCountAll(gans,zhis)[_wealthWxOf]||0;
+  const _caiWeak=(geName==='正财格'||geName==='偏财格')&&(strength==='身弱'||strength==='中和偏弱')&&(_caiAll>=2);
+  if(_caiWeak){
+    geUse={xi:'印星（生身）、比劫（帮身）',ji:'财星（财多身弱）、官杀（克身）、食伤（泄身）'};
+    geCriterion.push({key:'财多身弱取用',basis:BZ_BASIS.caiWeak,input:{geName,strength,wealthWx:_wealthWxOf,caiCnt:_caiAll},
+      threshold:'财格而身弱财旺者，财多为病，取印比扶身；官杀克身、食伤泄身，不取为喜',result:{xi:geUse.xi,ji:geUse.ji}});
   }
   // 外格识别（特殊格局）：从格、专旺、两气成象
   const wxSet2=new Set();
@@ -2346,21 +2745,22 @@ function baziAnalysis(BZ){
     // ==== 变格细判：专旺、从旺、从强三格（判据据《滴天髓》五格 + 用户典籍资料综合）====
     const _heOf=(wx)=>{ for(const g of DIZHI_SANHE) if(g[3]===wx&&g.slice(0,3).every(z=>zhis.includes(z))) return `${g[0]}${g[1]}${g[2]}三合${wx}局`; for(const g of DIZHI_SANHUI) if(g[3]===wx&&g.slice(0,3).every(z=>zhis.includes(z))) return `${g[0]}${g[1]}${g[2]}三会${wx}局`; return ''; };
     const _dwxHe=_heOf(dwx), _bi=cnt[dwx]||0, _yin=cnt[shengWo]||0, _gu=cnt[keWo]||0, _cai=cnt[woKe]||0, _shi=cnt[woSheng]||0;
+    const _cntAll=wxCountAll(gans,zhis), _guAll=_cntAll[keWo]||0, _caiAll=_cntAll[woKe]||0;
     // 三合、三会成局之五行若属克泄耗日主（官杀、财、食伤），旺气被引去、非纯一势，专旺、从旺、从强均不成立
     const _juLeak=(()=>{ if(_gu||_cai||_shi){ for(const g of DIZHI_SANHE){ if([keWo,woKe,woSheng].indexOf(g[3])>=0 && g.slice(0,3).every(z=>zhis.includes(z))) return g[3]; } for(const g of DIZHI_SANHUI){ if([keWo,woKe,woSheng].indexOf(g[3])>=0 && g.slice(0,3).every(z=>zhis.includes(z))) return g[3]; } } return ''; })();
     // 极旺顺势变格总门槛（原"专旺格"门槛：日主极旺、克泄耗近无；三合泄耗局则非纯一势）→ 内部分 专旺、从旺、从强
     if(strong && yiTotal<=1 && !_juLeak){
       // ① 专旺格：日主得令 + 地支三合、三会成日主局 + 官杀不见 → 一字独旺（最纯贵格）
-      if(_gu===0 && _dwxHe && mbWx===dwx){
+      if(_guAll===0 && _dwxHe && mbWx===dwx){
         const zn={'木':'曲直格','火':'炎上格','土':'稼穑格','金':'从革格','水':'润下格'}[dwx]||'专旺格';
         geOuter='专旺格'; geOuterNote='日主'+dg+'得令（月令本气'+dwx+'）、地支'+_dwxHe+'，日主极旺而官杀不见，一气独旺成'+zn+'。喜比劫、印、食伤泄秀；忌官杀（最忌），原局无食伤则忌财。';
       }
       // ② 从旺格：比劫主导（比劫>印）、不见官杀与财
-      else if(_bi>_yin){
+      else if(_bi>_yin && _guAll===0 && _caiAll===0){
         geOuter='从旺格'; geOuterNote='满盘比劫（'+_bi+'位）主导、印星'+_yin+'为辅，日主极旺而官杀、财星不见，顺比劫旺势（从旺）。喜比劫、印；忌财星（比劫争财）、官杀；食伤视印轻重（印轻比重可泄秀）。';
       }
       // ③ 从强格：印主导、印比并旺（印≥比劫）、日主不失令
-      else {
+      else if(_guAll===0 && _caiAll===0){
         geOuter='从强格'; geOuterNote='印星'+shengWo+'主导、印比并旺（'+_yin+'位'+( _yin>=_bi?'≥':'>')+'比劫'+_bi+'），全局无财官食伤杂入（官杀生印虽不忌），日主不失令，顺印比之势（从强）。喜印比；忌财星坏印、食伤抗争。';
       }
     }
@@ -2426,14 +2826,26 @@ function baziAnalysis(BZ){
   for(const z of ZAGE_DEF){ const hit=z.d?(z.d.indexOf(BZ.gans[2]+BZ.zhis[2])>=0):(z.c&&z.c(BZ)); if(hit) geZaGeAll.push(z); }
   geZaGeAll.sort((a,b)=>(b.pri||0)-(a.pri||0));                 // 按成格严格度降序
   const geZaGe = geZaGeAll.map(z=>z.n);
-  const isZaGe = geZaGe.length>0 && !geOuter;
+  /* 取格次序：月令正格有气（喜用透干或得根）则正格为主，所有杂格只作辅格；
+     月令正格喜用虚浮不成时，杂格按 pri 最高者为主。日贵、日德与其他杂格同一条规则，不另设特例。 */
+  const _monthUseWx=structWxOf(extractCats(geUse.xi),geUse.xi,dwx,false);
+  const _monthGuGans=_monthUseWx.flatMap(w=>GAN_OF_WX[w]);
+  const _monthGuTou=gans.some(g=>_monthGuGans.includes(g));
+  const _monthGuRoot=BZ.zhis.some(z=>(HIDE[z]||[]).some(h=>_monthGuGans.includes(h)));
+  const _monthOk=_monthGuTou||_monthGuRoot;
+  const geZaMain=(!geOuter&&!_monthOk)?(geZaGeAll[0]||null):null;
+  const isZaGe = !!geZaMain && !geOuter;
   if(isZaGe){
-    const zMain=geZaGeAll[0];   // 多格命中取成格严格度最高者（pri 最大）为主格
+    const zMain=geZaMain;   // 多格命中取成格严格度最高者（pri 最大）为主格
     geName=zMain.n; geGan=null; // 杂格不取月令藏干
     geUse={xi:zMain.xi||'依格局而定', ji:zMain.ji||'依格局而定'};
-    geCriterion.push({key:'取格（杂格）', basis:BZ_BASIS.geZa, input:{hits:geZaGeAll.map(z=>({name:z.n, pri:z.pri||0}))},
-      threshold:'变格未立时杂格即主格，按成格严格度 pri 降序取首',
+    geCriterion.push({key:'取格（杂格）', basis:BZ_BASIS.geZa, input:{hits:geZaGeAll.map(z=>({name:z.n, pri:z.pri||0})),monthGuTou:_monthGuTou,monthGuRoot:_monthGuRoot},
+      threshold:'月令正格喜用虚浮不成时，杂格按成格严格度 pri 降序取首为主；正格有气则杂格只作辅格',
       result:{geName, isZaGe}});
+  } else if(geZaGeAll.length){
+    geCriterion.push({key:'取格（辅格）', basis:BZ_BASIS.geZa, input:{hits:geZaGeAll.map(z=>({name:z.n, pri:z.pri||0})),monthGuTou:_monthGuTou,monthGuRoot:_monthGuRoot},
+      threshold:'月令正格有气，杂格只作辅格；主格仍取月令',
+      result:{fuGe:geZaGe}});
   }
   // 外格取法：专旺、从、两气，不取月令藏干
   if(geOuter==='专旺格'){
@@ -2504,11 +2916,11 @@ function baziAnalysis(BZ){
   // 全命中格局并列展示（geUse 已全部设置完）：变格用其 geUse.xi/ji、外格杂格用 z.xi/z.ji，每个都列出喜忌（数据多样性）。
   // 主格（喜忌之依）恒为排最前者：变格命中→变格为主；仅杂格→pri 最高者为主。其他模块只读主格 geName/geUse，保证唯一性。
   geCriterion.push({key:'取格结论', basis:BZ_BASIS.geConcl, input:{geOuter:geOuter||null, isZaGe, zaGeHits:geZaGe},
-    threshold:'变格优先于杂格，杂格优先于月令正格',
+    threshold:'变格优先于杂格；月令正格有气则正格为主、杂格为辅；正格喜用虚浮不成则杂格为主',
     result:{geName, geGan:geGan||null}});
   const geAllDisplay=[];
   if(geOuter){ geAllDisplay.push({tag:'变格', name:geOuter, note:geOuterNote||'', xg:'喜 '+geUse.xi+'；忌 '+geUse.ji, main:true, pri:900}); }
-  geZaGeAll.forEach((z,i)=>{ geAllDisplay.push({tag:'外格', name:z.n, note:z.note+(z.yun?' 运向：'+z.yun:''), xg:(z.xi?('喜 '+z.xi+'；忌 '+z.ji):''), main:(!geOuter&&i===0), pri:(z.pri||0)}); });
+  geZaGeAll.forEach(z=>{ geAllDisplay.push({tag:(z===geZaMain?'格':'辅格'), name:z.n, note:z.note+(z.yun?' 运向：'+z.yun:''), xg:(z.xi?('喜 '+z.xi+'；忌 '+z.ji):''), main:(!geOuter&&z===geZaMain), pri:(z.pri||0)}); });
   geAllDisplay.sort((a,b)=>b.pri-a.pri);
   // 单格不标序号直接输出；多格"以下格局供参考"并按序分段（每条以句号收尾）
   const _onePt=r=>{ const s=r.name+'【'+(r.main?'主':'次')+r.tag+'】'+r.note+(r.xg?('；'+r.xg):''); return s.replace(/[。；\s]+$/,'')+'。'; };
@@ -2563,11 +2975,18 @@ function baziAnalysis(BZ){
     /* 根支须藏有此干方为其根：相神、救神之候选常是数类并集，若按类取支，会取到只藏同类他干之支，
        判语却直书"某宫此干之根"，便成无据之说。 */
     const rootZ=BZ.zhis.filter(z=>(HIDE[z]||[]).indexOf(gan)>=0);
+    const hurt=[], safe=[], chongSet=new Set();
     for(const z of rootZ){
       const c=DIZHI_CHONG.find(p=>p[0]===z||p[1]===z);
       const o=c?(c[0]===z?c[1]:c[0]):null;
-      if(o && BZ.zhis.includes(o)) return {text:z+'宫'+gan+'之根逢'+o+'冲', kind:'冲'};
+      if(o && BZ.zhis.includes(o)){ hurt.push(z+'宫'+gan+'之根逢'+o+'冲'); chongSet.add(o); } else safe.push(z);
     }
+    if(hurt.length && !safe.length){
+      /* 一冲而根多者，冲者寡、根众未散，作救而力弱，不作救而不行。 */
+      if(rootZ.length>chongSet.size) return {text:hurt.join('、')+'，冲者寡而根多', kind:'冲弱'};
+      return {text:hurt.join('、'), kind:'冲'};
+    }
+    if(hurt.length && safe.length) return {text:hurt.join('、')+'，余根犹存', kind:'冲弱'};
     return '';
   };
   if(geOuter){
@@ -2608,7 +3027,14 @@ function baziAnalysis(BZ){
        破格之神透干或得根即成破格之势，再看救应之神是否得力（透干得根为有力、仅藏支为待引、
        四柱皆无为无救）。有救者败而复成，无救者格破无用，破而带救者格成而带疾。 */
     const geBreakList=[];
-    (GE_BREAK[geName]||[]).forEach(b=>{
+    const _geBreakDef=_yinHeavy
+      ? [{po:'印星',why:'印重身强，印多为病',jiu:'财星',how:'财星制印'},
+         {po:'比劫',why:'比劫帮身，身旺无泄',jiu:'食伤',how:'食伤泄秀'}]
+      : _caiWeak
+      ? [{po:'财星',why:'财多身弱，财多为病',jiu:'比劫',how:'比劫帮身制财'},
+         {po:'官杀',why:'官杀克身，身弱难任',jiu:'印星',how:'印星化杀生身'}]
+      : (GE_BREAK[geName]||[]);
+    _geBreakDef.forEach(b=>{
       const poCats=[b.po], jiuCats=[b.jiu];
       const poAt=catPresent(poCats), jiuAt=catPresent(jiuCats);
       if(!poAt.any) return;                       // 破格之神未现，此条不成立
@@ -2625,7 +3051,7 @@ function baziAnalysis(BZ){
       const jiuJu=juOfWx(GAN_WX[jiuGan]||'');
       const jiuLbl=jiuGan?('（'+jiuGan+'）'):'';
       let power;
-      if(jiuAt.tou.length && jiuAt.root.length) power=jiuHurt?'救而不行':'有救';
+      if(jiuAt.tou.length && jiuAt.root.length) power=jiuHurt?(jiuKind==='冲弱'?'救而力弱':'救而不行'):'有救';
       else if(jiuAt.any) power='救而力弱';
       else power='无救';
       /* 救神得局只于有救一路言"救之有力"：救而力弱、救而不行既已降等，再称有力便与本句自相矛盾。
@@ -2715,7 +3141,8 @@ function baziAnalysis(BZ){
     /* 相神被伤：相神自身被合去或根支逢冲，则辅格之职不得行，与破格无救者同归降等一路。
        相神受伤之由一并入判语，使读者知降等起于何支何干，而非只得一结论。 */
     const _xh=at.tou.length?hurtOf(at.tou[0]):'';
-    const xiangHurt=_xh?_xh.text:'';
+    const xiangHurt=(_xh&&_xh.kind!=='冲弱')?_xh.text:'';
+    const xiangWeak=(_xh&&_xh.kind==='冲弱')?_xh.text:'';
     let tier, why;
     if(poHopeless){
       tier='备用';
@@ -2725,6 +3152,7 @@ function baziAnalysis(BZ){
     }
     else if(at.tou.length && at.root.length){
       if(xiangHurt){ tier='受伤'; why='相神透干得根，然'+xiangHurt+'，相神被伤、辅格之职不得行，宜岁运解之'; }
+      else if(xiangWeak){ tier='有力'; why='相神透干得根，'+xiangWeak+'，辅格之力微减，仍可为用'; }
       else { tier='有力'; why='相神透干得根，辅格有力，格局因之而活'; }
     }
     else if(at.tou.length){ tier='力浮'; why='相神透干而无根，辅格之力浮，须岁运培根'; }
@@ -2796,7 +3224,7 @@ function baziAnalysis(BZ){
         if(touchDay) pushDis(rel,'chong',tdc?'重':'中',`${text}${tdc?'（天克地冲）':''}：冲日支、日主根基（${dz}），根基动荡，${weak?'日主本弱、冲则更无依傍':'日主之气被冲散'}。`,dwx,`扶日主${dwx}（印比），或以六合解冲。`,'病',[i,j]);
         else if(touchMonth) pushDis(rel,'chong',tdc?'重':'中',`${text}${tdc?'（天克地冲）':''}：冲月令${mz2}（用神之本），月令动摇则取用失据。`,mbWx,`固月令本气${mbWx}，通关化解。`,'病',[i,j]);
         else if(touchXi) pushDis(rel,'chong','中',`${text}：冲用神之根（${zs.join('')}），用神被冲散、吉力受损。`,[...xiWxS][0]||dwx,`补用神${[...xiWxS][0]||dwx}、合住忌冲。`,'病',[i,j]);
-        else if(touchJi) pushDis(rel,'chong','轻',`${text}：冲忌神之根（${zs.join('')}），忌神被冲去，反为去病之象。`,null,`顺势而去，不补不制。`,'药',[i,j]);
+        else if(touchJi) pushDis(rel,'chong','轻',`${text}：冲忌神之根（${zs.join('')}），忌神被冲去、其势减。`,null,`顺势而去，不补不制。`,'药',[i,j]);
         else pushDis(rel,'chong','轻',`${text}：两柱相冲，主变动离散，未直伤日主、用神。`,null,`静守待时，逢合则解。`,'病',[i,j]);
       } else if(cls==='xing'){
         const kx = a===b ? '' : '（'+xingKindOf(a,b)+'）';
@@ -2950,9 +3378,11 @@ function baziAnalysis(BZ){
   if(taoby && BZ.zhis.includes(taoby)){ const eff= jiRootSet.has(taoby)?'桃花临忌神之根，破格之累（防感情纷扰）':'桃花临局，主才情人缘'; geSha.push({sha:'桃花',zhi:taoby,eff}); }
   const geShaNote = geSha.length? ('神煞辅格：'+geSha.map(s=>s.sha+'('+s.zhi+')'+s.eff).join('；')+'。') : '神煞辅格：本局无明显贵人、文昌、禄、桃花临用神或月令。';
   // 用神随运岁转换说明（供岁运引动区块引用）
+  const _yunXiSet=(_yinHeavy&&!isZaGe&&!geOuter)?new Set([...xiWxSet].filter(w=>w!==_killWxOf)):xiWxSet;
+  const _yunJiSet=(_yinHeavy&&!isZaGe&&!geOuter)?new Set([...jiWxSet,_killWxOf]):jiWxSet;
   const geYunNote = geOuter ? '用神随运岁：外格须顺其势，大运流年逢从神旺地则成、逢逆克、扶起日主则破格。'
                              : (isZaGe ? '用神随运岁：杂格以本格喜忌为纲，大运流年逢喜用五行（'+(geUse.xiWx||[]).join('、')+'）则得力、逢忌神五行（'+(geUse.jiWx||[]).join('、')+'）则受制；破格之患在刑冲克破本格之根。'
-                                       : '用神随运岁：大运流年逢生扶用神（'+[...xiWxSet].join('、')+'）则得力、逢克泄忌神（'+[...jiWxSet].join('、')+'）则受制；原局破格者更需岁运扶用神、制忌神。');
+                                       : '用神随运岁：大运流年逢生扶用神（'+[..._yunXiSet].join('、')+'）则得力、逢克泄忌神（'+[..._yunJiSet].join('、')+'）则受制；原局破格者更需岁运扶用神、制忌神。');
   // 古籍引证：随格局、日主、旺衰、病药动态变化（每盘不同）
   const quotes=[];
   quotes.push(`《子平真诠》论"${geName}"：八字用神专求月令；${dg}日主${strength.replace(/（.*?）/g,'')}，取用须合月令${mz}之气的强弱。`);
@@ -2995,6 +3425,12 @@ function baziAnalysis(BZ){
     xiWxEff=new Set([huaShen, shengHua].filter(Boolean));
     const selfHua=(dwx===huaShen);
     jiWxEff=new Set(selfHua ? [keHua, keShengHua, woShengC].filter(Boolean) : [dwx, shengWo, keHua, keShengHua, woShengC, xieHua].filter(Boolean));
+  }
+  /* 印重身强：官杀生印，扶抑虽云身强喜克，此处不取官杀为喜，改列忌神；
+     用神归财制印、食伤泄秀，与格局取用同路。 */
+  if(_yinHeavy && !isZaGe && !geOuter){
+    xiWxEff=new Set([...xiWxEff].filter(w=>w!==_killWxOf));
+    jiWxEff=new Set([...jiWxEff,_killWxOf]);
   }
   // 安全网：用神与忌神不可重叠（化气格日主印星恰为化神时，生我=化神会同时落入宜见、忌见）。
   // 重叠时从忌神剔除，用神优先（顺势取用为本）。普通格 xi/ji 本就互斥，此行为 no-op。
@@ -3057,13 +3493,13 @@ function baziAnalysis(BZ){
     const uniq=a=>a.filter((w,i)=>w&&a.indexOf(w)===i);
     const yongW=yong[0]||null;
     const xiang=[];
-    if(yongW) WX5.forEach(w=>{ if(WX_SHENG[w]===yongW && w!==yongW) xiang.push(w); });
+    if(yongW) WX5.forEach(w=>{ if(WX_SHENG[w]===yongW && w!==yongW && jiEff.indexOf(w)<0) xiang.push(w); });
     const ji0=jiEff[0]||null;
-    if(ji0) WX5.forEach(w=>{ if(WX_KE[w]===ji0 && w!==yongW) xiang.push(w); });
+    if(ji0) WX5.forEach(w=>{ if(WX_KE[w]===ji0 && w!==yongW && jiEff.indexOf(w)<0) xiang.push(w); });
     const used=new Set(yong.concat(xiang));
     const xi=xiEff.filter(w=>!used.has(w));
     const chou=[];
-    if(ji0) WX5.forEach(w=>{ if(WX_SHENG[w]===ji0 && !used.has(w) && xi.indexOf(w)<0) chou.push(w); });
+    if(ji0) WX5.forEach(w=>{ if(WX_SHENG[w]===ji0 && !used.has(w) && xi.indexOf(w)<0 && jiEff.indexOf(w)<0) chou.push(w); });
     const allUsed=new Set(yong.concat(xiang, xi, jiEff, chou));
     const xian=WX5.filter(w=>!allUsed.has(w));
     return {yong, xiang:uniq(xiang), xi:uniq(xi), ji:jiEff, chou, xian};
@@ -3133,6 +3569,11 @@ function baziAnalysis(BZ){
     if(kwSet.has(BZ.dayZ)) kwNote+='日支空亡，夫妻宫虚；';
     if(primary){ const px=GAN_OF_WX[primary.wx]||[]; const pxRoot=BZ.zhis.filter(z=>(HIDE[z]||[]).some(h=>px.includes(h)));
       if(pxRoot.some(z=>kwSet.has(z))) kwNote+='用神之根落空，用神虚浮无力；'; }
+    /* 空亡支若参与全局三合、三会，作“空而逢合、虚中有实”论：合局有力，须岁运填实方全其用 */
+    const _fullGs=[['申','子','辰'],['亥','卯','未'],['寅','午','戌'],['巳','酉','丑'],['寅','卯','辰'],['巳','午','未'],['申','酉','戌'],['亥','子','丑']]
+      .filter(g=>g.every(z=>BZ.zhis.includes(z)));
+    const _kongHe=kwHit.filter(z=>_fullGs.some(g=>g.includes(z)));
+    if(_kongHe.length) kwNote+=_kongHe.join('、')+'虽落空亡，然入'+_fullGs.filter(g=>g.some(z=>_kongHe.includes(z))).map(g=>g.join('')).join('、')+'合局，空而逢合、作虚中有实论，须岁运填实方全其用；';
     kwNote+='空者虚而不实，逢冲逢合填实则转实。';
   } else kwNote+='四柱地支不落空亡。';
   // ============ 财库（财星之墓库：我克者为财，取财星五行之墓库）============
@@ -3348,7 +3789,7 @@ function baziAnalysis(BZ){
     const src=baseGZ?('大运'+baseGZ+'并流年'+yunGZ):('行运'+yunGZ);
     const sign=(net>=0?'+':'')+net.toFixed(2);
     if(!st2) return {net, s2, strength:lv(s2), flipped:false,
-      xiWx:xiWx.slice(), jiWx:jiWx.slice(), note:src+'扶抑净值'+sign+'，旺衰仍在原档之内，喜忌从原局。'};
+      xiWx:[...xiWxEff], jiWx:[...jiWxEff], note:src+'扶抑净值'+sign+'，旺衰仍在原档之内，喜忌从原局综合喜忌。'};
     const weak2=st2==='身弱'||st2==='中和偏弱';
     const flipped=weak2? !weak : !!weak;
     const xiC2=weak2?['印星','比劫']:['官杀','食伤','财星'];
@@ -3360,8 +3801,48 @@ function baziAnalysis(BZ){
         ? (src+'扶抑净值'+sign+'，旺衰由'+strength+'转为'+st2+'，扶抑喜忌随之而翻：宜 '+xi2.join('、')+'，忌 '+ji2.join('、')+'；调候、通关、格局、病药四法仍从原局。')
         : (src+'扶抑净值'+sign+'，旺衰仍为'+st2+'，喜忌从原局不变。')};
   };
+  // 格局合化注：月令官杀而三合局化为印者，杀化为印、杀印相生，破印者为财；此注只解释格局路径，不改格名
+  const geHua=(function(){
+    if(!geName||geName.indexOf('杀')<0) return '';
+    const _tri=[['申','子','辰','水'],['亥','卯','未','木'],['寅','午','戌','火'],['巳','酉','丑','金']];
+    const _g=_tri.find(g=>g.slice(0,3).every(z=>BZ.zhis.includes(z)));
+    if(!_g) return '';
+    const _yin=Object.keys(WX_SHENG).find(w=>WX_SHENG[w]===dwx);
+    if(_g[3]!==_yin) return '';
+    const _mz=BZ.monthZ, _mh=(HIDE[_mz]||[_mz])[0], _mTen=tenGod(BZ.dayGan,_mh);
+    if(_mTen!=='七杀') return '';
+    const _tou=BZ.gans.some(x=>GAN_WX[x]===_g[3]);
+    return `月令${_mz}本气${_mh}${GAN_WX[_mh]||''}为七杀，命局${_g.slice(0,3).join('')}三合${_g[3]}局，杀化为印，杀印相生为主${_tou?'、化神透干':'、化神藏支待引'}；财星${WX_KE[dwx]}破印为病，食神制杀为辅，食伤过则泄身，扶抑仍以印比为急。`;
+  })();
+  /* 盘面事实与结论链：四卡、岁运、五派、应期只读这一份；各模块原有字段保留作兼容入口，值同此一份 */
+  const _PAL=['年','月','日','时'];
+  const _factGroups=[['申','子','辰','水'],['亥','卯','未','木'],['寅','午','戌','火'],['巳','酉','丑','金'],['寅','卯','辰','木'],['巳','午','未','火'],['申','酉','戌','金'],['亥','子','丑','水']]
+    .filter(g=>g.slice(0,3).every(z=>BZ.zhis.includes(z))).map((g,i)=>g.slice(0,3).join('')+(i<4?'三合':'三会')+g[3]+'局');
+  const _facts={
+    pillars:BZ.gans.map((g,i)=>g+BZ.zhis[i]),
+    dayGan:BZ.dayGan,
+    tenGods:BZ.gans.map((g,i)=>({pillar:_PAL[i],gan:g,ganGod:tenGod(BZ.dayGan,g),zhi:BZ.zhis[i],zhiGod:tenGod(BZ.dayGan,(HIDE[BZ.zhis[i]]||[BZ.zhis[i]])[0]),hidden:(HIDE[BZ.zhis[i]]||[]).map(h=>({gan:h,god:tenGod(BZ.dayGan,h)}))})),
+    palaces:_PAL.slice(),
+    kong:{branches:kw.slice(),note:kwNote},
+    ku:{list:mukuList.slice(),caiKuZhi:caiKuZhi,caiKuBrief:caiKuBrief},
+    groups:_factGroups,
+    shensha:{year:(BZ.shaYear||[]).slice(),month:(BZ.shaMonth||[]).slice(),day:(BZ.shaDay||[]).slice(),time:(BZ.shaTime||[]).slice()},
+    special:(specialStruct||[]).slice(),
+    pattern:{name:geName,level:geLevel,hua:geHua},
+    strength:{grade:strength,score:score,sanDe:sanDe}
+  };
+  const _chain={
+    facts:_facts,
+    dayMaster:{gan:BZ.dayGan,wx:dwx,strength:strength,score:score},
+    monthCommand:{zhi:BZ.monthZ,main:(HIDE[BZ.monthZ]||[BZ.monthZ])[0],god:tenGod(BZ.dayGan,(HIDE[BZ.monthZ]||[BZ.monthZ])[0])},
+    pattern:{name:geName,level:geLevel,levelNote:geLevelNote,note:geNameNote,hua:geHua},
+    strength:{grade:strength,score:score,sanDe:sanDe,juScore:juScore},
+    xiJi:synthesis,
+    yong:{primary:synthesis.primary,secondary:synthesis.secondary},
+    evidence:[_facts.groups.join('、'),geHua,kwNote].filter(Boolean)
+  };
   // 顶层设计：用途句编译已上移（geUse 全部赋值完成后），此处直接返回结构化字段
-  return {strength,strengthNote,score,strengthFine,godLevels,cnt,fu,tiao,tong,geName,geGan,geGanLabel,geUse,geOuter,isZaGe,geOuterNote,geOuterDoubt,geQing,geLevel,geLevelNote,geBreak,geXiang,geSha,geShaNote,geYunNote,geZaGe,geZaGeAll,sanDe,quotes,scoreBasis:basis,subLing:sub.ling,subDi:sub.di,subShi:sub.shi,juScore,juLines:ju.lines,strengthRule,congC,bingYao,structDisease,structNote,specialStruct,xiWx,jiWx,synthesis,outer,yunXiJi,muku:{list:mukuList,note:mukuNote,caiku:caiKuNote,kuTuShuo:kuTuShuo,caiKuZhi:caiKuZhi,caiKuWhere:caiKuWhere,caiKuKaihe:caiKuKaihe,caiKuBrief:caiKuBrief},changsheng:csNote,kongwang:kwNote,shaTend:shaTendNote,siLing:si,criterion:[...(sub.criterion||[]),...scoreCriterion],geCriterion};
+  return {strength,strengthNote,score,strengthFine,godLevels,cnt,fu,tiao,tong,geName,geGan,geGanLabel,geNameNote,geUse,geOuter,isZaGe,geOuterNote,geOuterDoubt,geQing,geLevel,geLevelNote,geHua,geBreak,geXiang,geSha,geShaNote,geYunNote,geZaGe,geZaGeAll,sanDe,quotes,scoreBasis:basis,subLing:sub.ling,subDi:sub.di,subShi:sub.shi,juScore,juLines:ju.lines,strengthRule,congC,bingYao,structDisease,structNote,specialStruct,xiWx,jiWx,synthesis,outer,yunXiJi,facts:_facts,chain:_chain,muku:{list:mukuList,note:mukuNote,caiku:caiKuNote,kuTuShuo:kuTuShuo,caiKuZhi:caiKuZhi,caiKuWhere:caiKuWhere,caiKuKaihe:caiKuKaihe,caiKuBrief:caiKuBrief},changsheng:csNote,kongwang:kwNote,shaTend:shaTendNote,siLing:si,criterion:[...(sub.criterion||[]),...scoreCriterion],geCriterion};
 }
 
 /* ============ 起运法两派 ============
@@ -3452,283 +3933,436 @@ function baziDaYunSteps(BZ){
   const startAge=(_startSolar&&_birthYear)?(_startSolar.getYear()-_birthYear+1):(yun.getStartYear&&yun.getStartYear())||0;
   const startYear=_startSolar?_startSolar.getYear():0;
   const startSolar=_startSolar?_startSolar.toYmd():'';
+  /* 交脱月日按起运日推：每步交运日在起运日的同月同日，逐年只在闰年差一日，故页面以“约”冠之 */
+  const _sm=startSolar?startSolar.slice(5,7):'', _sd=startSolar?startSolar.slice(8,10):'';
   const steps=[{idx:0, gz:'', gan:'', zhi:'', age:startAge, year:startYear, kind:'起运前'}];
   for(let i=firstReal;i<dys.length;i++){
     const dy=dys[i]; const gz=dy.getGanZhi(); if(!gz) continue;
     const age=(dy.getStartAge&&dy.getStartAge())||(startAge+(i-firstReal)*10);
     // 起始年用确定性的算术推导（起运年 + 步差×10），避免 lunar.js DaYun.getStartYear() 多次调用被惰性改写导致的整体偏移
     const year=startYear+(i-firstReal)*10;
-    steps.push({idx:i, gz, gan:gz[0], zhi:gz[1], age, year, kind:'大运'});
+    const jtB=(_sm&&_sd&&year)?`${year}-${_sm}-${_sd}`:'';
+    const jtA=(jtB&&i>firstReal)?`${year-1}-${_sm}-${_sd}`:'';
+    steps.push({idx:i, gz, gan:gz[0], zhi:gz[1], age, year, jtA, jtB, kind:'大运'});
   }
   return {start:{age:startAge, month:(yun.getStartMonth&&yun.getStartMonth())||0, solar:startSolar}, steps};
 }
 
-/* ============ 岁运引动：对单步(大运、流年)干支分解五行，比合成用神喜忌，判吉凶与关键引动 ============ */
-/* baseGZ 为流年所寄之大运干支：流年之扶抑净值须与大运并计，否则流年另起炉灶、
-   与"大运管十年、流年管一年而同参"之口径不合；大运步自身不传此参。 */
-function evalGZ(BZ, A, step, baseGZ){
-  const criterion=[];
-  if(!step.gz) return {gz:'', kind:step.kind, age:step.age, year:step.year, empty:true, criterion};
-  /* 随运喜忌：本步干支（流年并其大运）重判旺衰，档位既翻则扶抑喜忌随之而翻，
-     故此处之比照用翻转后之喜忌。翻与不翻皆由 A.yunXiJi 一处分判，此层不自算净值、不自定档位。 */
-  const yunFlip=(typeof A.yunXiJi==='function')?A.yunXiJi(step.gz, baseGZ):null;
-  let xiEff=new Set(A.synthesis.xiWxEff), jiEff=new Set(A.synthesis.jiWxEff);
-  if(yunFlip && yunFlip.flipped){ xiEff=new Set(yunFlip.xiWx); jiEff=new Set(yunFlip.jiWx); }
-  criterion.push({key:'喜忌集合', basis:BZ_BASIS.yunXiJi, input:{flipped:!!(yunFlip&&yunFlip.flipped), baseXi:[...new Set(A.synthesis.xiWxEff||[])], baseJi:[...new Set(A.synthesis.jiWxEff||[])]},
-    threshold:'行运翻转则用翻转后喜忌，否则用原局综合喜忌',
-    result:{xi:[...xiEff], ji:[...jiEff]}});
-  const zhiWx=z=>GAN_WX[(HIDE[z]&&HIDE[z][0])||z];
-  const xiZhiSet=new Set(BZ.zhis.filter(z=>xiEff.has(zhiWx(z))));
-  const jiZhiSet=new Set(BZ.zhis.filter(z=>jiEff.has(zhiWx(z))));
-  const ganAll=A.synthesis.gan.all||[];
-  const PALACE=['年','月','日','时'];
-  const g=step.gan, z=step.zhi;
-  const added=[GAN_WX[g], ...(HIDE[z]||[z]).map(h=>GAN_WX[h])];   // 天干 + 地支本气、藏干
-    let xiHits=0, jiHits=0;
-    added.forEach(w=>{ if(xiEff.has(w)) xiHits++; if(jiEff.has(w)) jiHits++; });
-    criterion.push({key:'喜忌计数', basis:BZ_BASIS.yunCount, input:{added, xi:[...xiEff], ji:[...jiEff]},
-      threshold:'天干一字与地支藏干各一字逐字计：属喜则 xiHits 加一，属忌则 jiHits 加一',
-      result:{xiHits, jiHits}});
-    const keys=[];
-    const dg=BZ.dayGan, dwx=GAN_WX[dg];
-    if(ganAll.includes(g)) keys.push(`天干${g}（${GAN_WX[g]}）正为<span class="tip sha-ji">用神</span>天干，引动<span class="tip sha-ji">用神</span>透干力增`);
-    /* 盖头、截脚：岁运干支同柱而五行相克，干克支则支力减、支克干则干力减；
-       大运十年分前后两段（前段重天干、后段重地支），流年只一年，故措辞随层而别。 */
-    const gaiJie=ganZhiGaiJie(step.gz);
-    if(gaiJie && (step.kind==='大运'||step.kind==='流年')){
-      const mech=(gaiJie==='盖头')?`天干${g}克地支${z}，天干之力专、地支之力减`:`地支${z}克天干${g}，地支之力专、天干之力减`;
-      const seg=(step.kind==='大运')?`；大运前五年重天干、后五年重地支，故${gaiJie==='盖头'?'前段得力而后段减力':'前段减力而后段得力'}`:'';
-      keys.push(`${step.kind}${step.gz}${gaiJie}（${mech}）${seg}`);
+/* ============ 岁运年龄档：只有两档，满十八岁为成年档 ============
+   流年、流月、流日按当年年龄定档；大运一步十年，起运年龄加四已满十八岁即按成年档。 */
+function baziAgeBand(age, kind){
+  const a=(age==null||age==='')?NaN:Number(age);
+  if(!isFinite(a)) return 'adult';
+  return (kind==='大运' ? a+4>=BAZI_AGE_ADULT : a>=BAZI_AGE_ADULT) ? 'adult' : 'minor';
+}
+/* 上下两档的中文名，页面与导出一律取此 */
+function baziBandName(band){ return band==='minor'?'未成年':'成年'; }
+
+/* ============ 原局事实：十神落位只在此读一次 ============
+   透干看年、月、时三干，藏支看四支所藏，日干自身不计比肩；
+   羊刃取禄前一辰之支，血刃随日干，旬空随日柱。 */
+function baziNatalFacts(BZ){
+  const gans=(BZ&&BZ.gans)||[], zhis=(BZ&&BZ.zhis)||[], dg=(BZ&&BZ.dayGan)||gans[2]||'';
+  const N={ gans:gans, zhis:zhis, dg:dg, isMale:!!(BZ&&(BZ.sex===1||BZ.sex==='男'||BZ.sex===true)),
+    yz:zhis[0]||'', mz:zhis[1]||'', dz:zhis[2]||'', tz:zhis[3]||'',
+    godPos:{}, yangren:YANGREN_LUQIAN[dg]||'', xueren:XUEREN[dg]||'',
+    kongDay:(gans[2]&&zhis[2])?kongWang(gans[2]+zhis[2]):[] };
+  gans.forEach((g,i)=>{ if(i===2||!g) return; const t=tenGod(dg,g); if(t) (N.godPos[t]=N.godPos[t]||[]).push(BAZI_PAL[i]+'干'); });
+  zhis.forEach((z,i)=>{ (HIDE[z]||[]).forEach(h=>{ const t=tenGod(dg,h); if(t) (N.godPos[t]=N.godPos[t]||[]).push(BAZI_PAL[i]+'支'); }); });
+  return N;
+}
+
+/* ============ 本步所临神煞：只读顶层神煞表，年支、日支两诀并列同出 ============
+   驿马、桃花、将星、劫煞、灾煞按年支与日支三合局同取；红鸾、天喜依卯上起子逆行之法只从年支起；
+   文昌、学堂随日干；勾绞阳男阴女顺行、阴男阳女逆行；官符、丧门、吊客、披麻随年支；病符随日支。 */
+function baziStepSha(N, z){
+  const out=[];
+  if(!z) return out;
+  const jy=JU_OF[N.yz]||'', jd=JU_OF[N.dz]||'';
+  if(WENCHANG[N.dg]===z) out.push('文昌');
+  if(csStartOf(N.dg)===z) out.push('学堂');
+  if(YIMA[jy]===z||YIMA[jd]===z) out.push('驿马');
+  if(TAOHUA[jy]===z||TAOHUA[jd]===z) out.push('桃花');
+  if(JIANGXING[jy]===z||JIANGXING[jd]===z) out.push('将星');
+  if(HONGLUAN[N.yz]===z) out.push('红鸾');
+  if(TIANXI[N.yz]===z) out.push('天喜');
+  if(FANG[N.yz]===z) out.push('孤辰');
+  if(FANG_GUA[N.yz]===z) out.push('寡宿');
+  if(JIESHA[jy]===z||JIESHA[jd]===z) out.push('劫煞');
+  if(ZAISHA[jy]===z||ZAISHA[jd]===z) out.push('灾煞');
+  const gou=((YANG.indexOf(N.gans[0])>=0)===N.isMale)?GOU_JIAO_SHUN[N.yz]:GOU_JIAO_NI[N.yz];
+  if(gou){ if(gou.勾煞===z) out.push('勾煞'); if(gou.绞煞===z) out.push('绞煞'); }
+  if(GUANFU[N.yz]===z) out.push('官符');
+  if(SANGMEN[N.yz]===z) out.push('丧门');
+  if(DIAOKE[N.yz]===z) out.push('吊客');
+  if(PIMA[N.yz]===z) out.push('披麻');
+  if(BINGFU[N.dz]===z) out.push('病符');
+  return out;
+}
+
+/* ============ 本步事实：干支、十神、与原局及所寄大运的关系、神煞、空亡、墓库，一步只判一次 ============
+   喜忌取结论链综合喜忌，行运翻转则取翻转后的一套，翻转按本步并所寄上层并算扶抑净值，流年寄大运、流月寄流年、流日寄流月；
+   本步实引指天干一字与地支本气一字，藏干中余气只入喜忌计数与门槛，不单独出句。
+   评级、事件、计分与页面各模块都只读这份事实，不再各自回原局另判。 */
+function baziStepFacts(BZ, A, step, baseGZ, flipGZ){
+  const N=baziNatalFacts(BZ), dg=N.dg, dwx=GAN_WX[dg]||'', g=step.gan||'', z=step.zhi||'', kind=step.kind||'';
+  const _xj=(A&&A.chain&&A.chain.xiJi)||A.synthesis||{xiWxEff:[],jiWxEff:[]};
+  const flip=(A&&typeof A.yunXiJi==='function')?A.yunXiJi(step.gz, flipGZ||baseGZ):null;
+  const on=!!(flip&&flip.flipped);
+  const xi=new Set(on?flip.xiWx:(_xj.xiWxEff||[])), ji=new Set(on?flip.jiWx:(_xj.jiWxEff||[]));
+  const hide=HIDE[z]||[z], main=hide[0]||'';
+  const gans=N.gans, zhis=N.zhis;
+  const killWx=keWxOfC(dwx), yinWx=shengWxOfC(dwx), shangWx=WX_SHENG[dwx], wealthWx=WX_KE[dwx];
+  const godOf=h=>h?tenGod(dg,h):'';
+  const wxOfGod=t=>(t==='比肩'||t==='劫财')?dwx:((t==='正印'||t==='偏印')?yinWx:((t==='食神'||t==='伤官')?shangWx:((t==='正财'||t==='偏财')?wealthWx:killWx)));
+  const baseG=baseGZ?baseGZ[0]:'', baseZ=baseGZ?baseGZ[1]:'';
+  const stepGods=new Set([g].concat(hide).map(godOf).filter(Boolean)), stepMain=new Set([g,main].map(godOf).filter(Boolean));
+  const natTou=new Set(gans.filter((x,i)=>i!==2&&x).map(godOf).filter(Boolean));
+  const natGods=new Set(Array.from(natTou).concat(zhis.reduce((a,b)=>a.concat((HIDE[b]||[]).map(godOf)),[])).filter(Boolean));
+  const baseGods=new Set([baseG].concat(HIDE[baseZ]||[]).map(godOf).filter(Boolean));
+  const tag=w=>xi.has(w)?'喜':(ji.has(w)?'忌':'');
+  const stepG=gans.concat([g]), stepZ=zhis.concat([z]);
+  const huaOK=(w,pairGans)=>!!w&&heHuaOK(w, stepG, stepZ, BZ&&BZ.monthZ, pairGans||null, BZ&&BZ.siLing);
+  /* 运支与原局四支：冲、合、刑、害、破、暗合逐对列出，同支为伏吟，辰午酉亥同支为自刑；合而兼刑者只记合 */
+  const zrel=[];
+  zhis.forEach((pz,i)=>{
+    if(!pz||!z) return;
+    const list=[];
+    if(pz===z) list.push(BAZI_ZI_XING.indexOf(z)>=0?'自刑':'伏吟');
+    else{
+      if(pairIn(z,pz,DIZHI_CHONG)) list.push('冲');
+      if(pairIn(z,pz,DIZHI_HE6)) list.push('合');
+      if(list.indexOf('冲')<0&&pairIn(z,pz,DIZHI_XING)) list.push('刑');
+      if(pairIn(z,pz,DIZHI_HAI)) list.push('害');
+      if(pairIn(z,pz,DIZHI_PO)) list.push('破');
+      if(pairIn(z,pz,DIZHI_ANHE)) list.push('暗合');
     }
-    const MU=['辰','戌','丑','未'];
-    let muTouched=false;
-    // 地支与命局各支的关系（冲、合、刑、害、破、暗合，并把墓库逢冲合标注为“库开”）
-    BZ.zhis.forEach((pz,idx)=>{
-      if(pz===z) return;
-      if(pairIn(z,pz,DIZHI_CHONG)){
-        const muAnno=(MU.includes(z)||MU.includes(pz))?'（墓库逢冲，库门洞开、所藏发动）':'';
-        if(xiZhiSet.has(pz)) keys.push(`支${z}冲${PALACE[idx]}支${pz}（<span class="tip sha-ji">用神</span>之根），<span class="tip sha-ji">用神</span>根基动荡，宜合解${muAnno}`);
-        else if(jiZhiSet.has(pz)) keys.push(`支${z}冲${PALACE[idx]}支${pz}（<span class="tip sha-xiong">忌神</span>之根），冲去<span class="tip sha-xiong">忌神</span>，反为去病之吉${muAnno}`);
-        else keys.push(`支${z}冲${PALACE[idx]}支${pz}，主变动离散${muAnno}`);
-        if(MU.includes(z)) muTouched=true;
-      }
-      if(pairIn(z,pz,DIZHI_HE6)){
-        const hg=DIZHI_HE6.find(grp=>(grp[0]===z&&grp[1]===pz)||(grp[0]===pz&&grp[1]===z));
-        const muAnno=(MU.includes(z)||MU.includes(pz))?'（墓库引动）':'';
-        /* 岁运层合化与命局同判：岁运之干支一并计入化神之透干与得根，化神不透、不得根又不当令者作合而不化（绊） */
-        const huaWx=(hg&&hg[2])||'';
-        const huaOK=huaWx?heHuaOK(huaWx, BZ.gans.concat([g]), BZ.zhis.concat([z]), BZ.monthZ, null, BZ.siLing):false;
-        keys.push(`支${z}合${PALACE[idx]}支${pz}${huaWx?(huaOK?('（合化'+huaWx+'）'):'（合而不化，绊）'):''}${muAnno}`);
-        if(MU.includes(z)) muTouched=true;
-      }
-      if(pairIn(z,pz,DIZHI_XING) && !pairIn(z,pz,DIZHI_CHONG)) keys.push(`支${z}刑${PALACE[idx]}支${pz}（${xingKindOf(z,pz)}），刑伤、是非、牵绊`);
-      if(pairIn(z,pz,DIZHI_HAI)) keys.push(`支${z}害${PALACE[idx]}支${pz}，暗损、妨害`);
-      if(pairIn(z,pz,DIZHI_PO)) keys.push(`支${z}破${PALACE[idx]}支${pz}，破坏、离散`);
-      if(pairIn(z,pz,DIZHI_ANHE)) keys.push(`支${z}暗合${PALACE[idx]}支${pz}，暗中牵绊`);
+    if(!list.length) return;
+    const huaWx=list.indexOf('合')>=0?he6WxOf(z,pz):'';
+    const mz=(HIDE[pz]||[pz])[0]||'';
+    zrel.push({ i:i, pal:BAZI_PAL[i], pz:pz, rel:list[0], rels:list, huaWx:huaWx, huaOK:huaOK(huaWx), tag:tag(GAN_WX[mz]||''), zhiGod:godOf(mz) });
+  });
+  /* 运干与原局四干：五合、天干相冲、相克；天干相合而支亦六合为天合地合，相克而支相冲为天克地冲 */
+  const grel=[];
+  gans.forEach((pg,i)=>{
+    if(!pg||!g) return;
+    const he=tianGanHe(g,pg)||'', wa=GAN_WX[g]||'', wb=GAN_WX[pg]||'';
+    const chong=pairIn(g,pg,TIANGAN_CHONG), ke=(WX_KE[wa]||'')===wb||(WX_KE[wb]||'')===wa;
+    if(he||chong||ke) grel.push({ i:i, pal:BAZI_PAL[i], pg:pg, he:he, huaWx:he, huaOK:huaOK(he,[g,pg]), chong:chong, ke:ke });
+  });
+  /* 三合：运支补足原局两支为全局，补一而化神成立为半合；三会须运支补足另两支 */
+  const sanhe=[], sanhui=[];
+  DIZHI_SANHE.forEach(tri=>{
+    const c=tri.slice(0,3), w=tri[3];
+    if(c.indexOf(z)<0||zhis.indexOf(z)>=0) return;
+    const have=c.filter(x=>x!==z&&zhis.indexOf(x)>=0);
+    if(have.length===2){ if(xi.has(w)||ji.has(w)) sanhe.push({ tri:c.join(''), w:w, full:true, tag:tag(w) }); }
+    else if(have.length===1&&huaOK(w)) sanhe.push({ tri:c.join(''), w:w, full:false, tag:tag(w) });
+  });
+  DIZHI_SANHUI.forEach(hui=>{
+    const c=hui.slice(0,3), w=hui[3];
+    if(c.indexOf(z)<0||zhis.indexOf(z)>=0) return;
+    if(c.filter(x=>x!==z).every(x=>zhis.indexOf(x)>=0)&&(xi.has(w)||ji.has(w))) sanhui.push({ hui:c.join(''), w:w, tag:tag(w) });
+  });
+  /* 三刑逢冲：原局三支已全而运支来冲其中之支，或原局两支而运支补齐 */
+  const xing=[];
+  [['寅','巳','申'],['丑','戌','未']].forEach(tri=>{
+    const inChart=tri.filter(x=>zhis.indexOf(x)>=0);
+    if(inChart.length<2) return;
+    const cp=tri.filter(x=>tri.some(y=>y!==x&&pairIn(x,y,DIZHI_CHONG)));
+    if(inChart.length===3){ const hit=cp.filter(x=>pairIn(z,x,DIZHI_CHONG)); if(hit.length) xing.push({ tri:tri.join(''), full:true, in:inChart, hit:hit }); }
+    else if(tri.indexOf(z)>=0) xing.push({ tri:tri.join(''), full:false, in:inChart, hit:cp });
+  });
+  /* 官非之势：三刑逢冲、伤官见官而官为喜、官杀临运而为忌，三者居一；勾绞官符天罗地网等小煞只在此势之上助断 */
+  const guanJi=baziCatGods('官杀').some(n=>stepMain.has(n))&&ji.has(killWx);
+  const shangGuan=stepMain.has('伤官')&&natTou.has('正官')&&xi.has(killWx);
+  const disputeBase=xing.length>0||guanJi||shangGuan, disputeWhy=xing.length?'三刑逢冲':(shangGuan?'伤官见官':'官杀为忌');
+  const mu=BAZI_MU_KU.indexOf(z)>=0;
+  const muHit=mu||zrel.some(r=>(r.rel==='冲'||r.rel==='合')&&BAZI_MU_KU.indexOf(r.pz)>=0);
+  const kuZ=(A&&A.muku&&A.muku.caiKuZhi)||'';
+  const ku={ zhi:kuZ, is:!!(kuZ&&z===kuZ), inNatal:!!(kuZ&&zhis.indexOf(kuZ)>=0), inBase:!!(kuZ&&baseZ===kuZ),
+    he:!!(kuZ&&pairIn(z,kuZ,DIZHI_HE6)), kai:!!(kuZ&&(pairIn(z,kuZ,DIZHI_CHONG)||pairIn(z,kuZ,DIZHI_XING))), chong:!!(kuZ&&pairIn(z,kuZ,DIZHI_CHONG)) };
+  const chongBase=!!(baseZ&&z&&pairIn(z,baseZ,DIZHI_CHONG));
+  const tdcBase=!!(kind==='流年'&&baseG&&chongBase&&(pairIn(g,baseG,TIANGAN_CHONG)||WX_KE[GAN_WX[g]]===GAN_WX[baseG]||WX_KE[GAN_WX[baseG]]===GAN_WX[g]));
+  const sui={ bingLin:!!(kind==='流年'&&baseGZ&&baseGZ===step.gz), tdcBase:tdcBase, chongBase:chongBase&&!tdcBase,
+    baseChong:(baseZ?zhis.map((pz,i)=>(pz&&pairIn(baseZ,pz,DIZHI_CHONG))?{ i:i, pz:pz }:null).filter(Boolean):[]) };
+  const sha=baziStepSha(N, z), kong=!!z&&(N.kongDay.indexOf(z)>=0);
+  const elements=Array.from(new Set([g].concat(hide).map(h=>GAN_WX[h]).filter(Boolean)));
+  /* 风险之引：七杀透干或本气而无制攻身、羊刃血刃在原局而逢冲刑、干支金木相战、岁运并临与天克地冲；
+     驿马须叠冲煞方论，运支冲四支与劫煞灾煞只作叠煞之数，不单独成句 */
+  const chongAt=i=>!!(z&&zhis[i]&&pairIn(z,zhis[i],DIZHI_CHONG));
+  const renHit=b=>!!(b&&z&&zhis.indexOf(b)>=0&&(pairIn(z,b,DIZHI_CHONG)||pairIn(z,b,DIZHI_XING)));
+  const c0=chongAt(0), c1=chongAt(1), c2=chongAt(2), c3=chongAt(3);
+  const kill=stepMain.has('七杀')&&ji.has(killWx)&&!['食神','伤官','正印','偏印'].some(n=>stepGods.has(n));
+  const yrHit=renHit(N.yangren), xrHit=renHit(N.xueren), shaZ=['劫煞','灾煞'].filter(s=>sha.indexOf(s)>=0);
+  const gw=GAN_WX[g]||'', mw=GAN_WX[main]||'';
+  const jm=gw!==mw&&['金','木'].indexOf(gw)>=0&&['金','木'].indexOf(mw)>=0&&(ji.has(gw)||ji.has(mw));
+  const suiChong=tdcBase||sui.bingLin, anyChong=c0||c1||c2||c3;
+  const trafficCnt=(anyChong?1:0)+(kill?1:0)+(yrHit?1:0)+(xrHit?1:0)+shaZ.length+(suiChong?1:0);
+  const yima=sha.indexOf('驿马')>=0, traffic=yima&&trafficCnt>=1;
+  const risk=[];
+  if(traffic) risk.push((anyChong||suiChong)?'驿马逢冲':'驿马叠煞');
+  if(kill) risk.push('七杀攻身');
+  if(yrHit) risk.push('羊刃逢冲刑');
+  if(xrHit) risk.push('血刃逢冲刑');
+  if(jm) risk.push('金木相战');
+  if(suiChong) risk.push('岁运冲并');
+  /* 喜忌计数：天干一字与地支本气、藏干各一字逐字计；流月地支即月令，本气按三倍计 */
+  let xiHits=0, jiHits=0;
+  [g].concat(hide).forEach(h=>{ const w=GAN_WX[h]; if(xi.has(w)) xiHits++; else if(ji.has(w)) jiHits++; });
+  if(kind==='流月'&&main){ for(let k=0;k<2;k++){ const w=GAN_WX[main]; if(xi.has(w)) xiHits++; else if(ji.has(w)) jiHits++; } }
+  const F={ N:N, gz:step.gz||'', g:g, z:z, main:main, hide:hide.slice(), kind:kind,
+    word:(kind==='大运'||kind==='流月'||kind==='流日'||kind==='流年')?kind:'此运',
+    age:step.age, year:step.year, band:baziAgeBand(step.age, kind), isMale:N.isMale,
+    baseGZ:baseGZ||'', baseG:baseG, baseZ:baseZ, dwx:dwx, killWx:killWx, yinWx:yinWx, shangWx:shangWx, wealthWx:wealthWx,
+    xi:xi, ji:ji, baseXi:(_xj.xiWxEff||[]).slice(), baseJi:(_xj.jiWxEff||[]).slice(), added:[g].concat(hide).map(h=>GAN_WX[h]).filter(Boolean),
+    flipped:on, flipNote:(flip&&flip.note)||'', yunFlip:flip||null, yongGans:((_xj.gan&&typeof _xj.gan==='object'&&_xj.gan.all)||[]),
+    stepGods:stepGods, stepMain:stepMain, natGods:natGods, baseGods:baseGods,
+    zrel:zrel, grel:grel, sanhe:sanhe, sanhui:sanhui, xing:xing, muHit:muHit, ku:ku, kuHit:ku.is||((ku.inNatal||ku.inBase)&&(ku.he||ku.kai)),
+    kong:kong, sha:sha, sui:sui, disputeBase:disputeBase, disputeWhy:disputeWhy,
+    strong:Array.from(new Set([g,main].map(h=>GAN_WX[h]).filter(Boolean))),
+    spouseXi:N.isMale?xi.has(wealthWx):xi.has(killWx), spouseJi:N.isMale?ji.has(wealthWx):ji.has(killWx),
+    chongAt:[c0,c1,c2,c3], elements:elements, risk:risk, moveOnly:yima&&trafficCnt===0,
+    xiHits:xiHits, jiHits:jiHits };
+  F.tag=tag;
+  F.tagGod=t=>t?tag(wxOfGod(t)):'';
+  F.tagOfGod=F.tagGod;
+  F.has=n=>stepMain.has(n)||baziCatGods(n).some(x=>stepMain.has(x));
+  F.hasCat=F.has;
+  F.natal=n=>natGods.has(n)||baziCatGods(n).some(x=>natGods.has(x));
+  F.natalCat=F.natal;
+  F.tou=n=>natTou.has(n)||baziCatGods(n).some(x=>natTou.has(x));
+  F.touCat=F.tou;
+  F.lingCat=c=>baziCatGods(c).indexOf(godOf((HIDE[N.mz]||[N.mz])[0]))>=0;
+  F.pos=god=>(N.godPos[god]||[]).join('、');
+  F.baseHasCat=c=>baziCatGods(c).some(x=>baseGods.has(x));
+  F.rel=i=>{ const r=zrel.filter(x=>x.i===i)[0]; return r?r.rel:''; };
+  F.thd=i=>{ const r=grel.filter(x=>x.i===i)[0]; return !!(r&&r.he&&F.rel(i)==='合'); };
+  F.tdc=i=>{ const r=grel.filter(x=>x.i===i)[0]; return !!(r&&r.ke&&F.rel(i)==='冲'); };
+  F.renChongXing=renHit;
+  /* 脏腑取五行关系总表：脏腑各一字者连写，否则以与字相接 */
+  F.organ=w=>{ const f=WX_FIVE[w]||{}; return (f.脏&&f.腑)?((f.脏.length===1&&f.腑.length===1)?f.脏+f.腑:f.脏+'与'+f.腑):''; };
+  return F;
+}
+
+/* ============ 关系成句：只述本步干支与原局、所寄大运的机械关系 ============
+   每句带所动之柱、关系、化神与化神成败；运支只认本步一支，所寄大运之冲另起一句。 */
+const BAZI_XI_TIP='<span class="tip sha-ji">用神</span>', BAZI_JI_TIP='<span class="tip sha-xiong">忌神</span>';
+function baziStepRels(F){
+  const N=F.N, z=F.z, g=F.g, XI=BAZI_XI_TIP, JI=BAZI_JI_TIP, tip=t=>(t==='喜'?XI:(t==='忌'?JI:''));
+  const out=[];
+  const put=(i,rel,wx,ok,text)=>out.push({ i:i, rel:rel, wx:wx||'', ok:!!ok, text:text });
+  const muAnno=(a,b)=>(BAZI_MU_KU.indexOf(a)>=0||BAZI_MU_KU.indexOf(b)>=0);
+  if(F.kind==='流年'&&F.baseGZ){
+    if(F.sui.bingLin) put(-1,'并临','',false,`与当前大运${F.baseGZ}干支相同，岁运并临、吉凶之象倍增`);
+    else if(F.sui.tdcBase) put(-1,'天克地冲','',false,`流年${F.gz}与大运${F.baseGZ}天克地冲，变动剧烈`);
+  }
+  if(F.yongGans.indexOf(g)>=0) put(-1,'用神天干',GAN_WX[g]||'',false,`天干${g}（${GAN_WX[g]}）正为${XI}天干，引动${XI}透干力增`);
+  F.zrel.forEach(r=>{
+    const P=r.pal, pz=r.pz, has=k=>r.rels.indexOf(k)>=0;
+    if(has('伏吟')) put(r.i,'伏吟','',false,`支${z}与${P}支同支，伏吟、旧事重叠`);
+    if(has('自刑')) put(r.i,'自刑','',false,`支${z}与${P}支同支，自刑、内耗自扰`);
+    if(has('冲')) put(r.i,'冲',GAN_WX[(HIDE[pz]||[pz])[0]]||'',false,(r.tag==='喜'?`支${z}冲${P}支${pz}（${XI}之根），${XI}根基动荡，宜合解`:(r.tag==='忌'?`支${z}冲${P}支${pz}（${JI}之根），冲去${JI}，忌神受冲而去、其势减`:`支${z}冲${P}支${pz}，主变动离散`))+(muAnno(z,pz)?'（墓库逢冲，库门洞开、所藏发动）':''));
+    if(has('合')) put(r.i,'合',r.huaWx,r.huaOK,`支${z}合${P}支${pz}${r.huaWx?(r.huaOK?('（合化'+r.huaWx+'）'):'（合而不化，绊）'):''}${muAnno(z,pz)?'（墓库引动）':''}`);
+    if(has('刑')) put(r.i,'刑','',false,`支${z}刑${P}支${pz}（${xingKindOf(z,pz)}），刑伤、是非、牵绊`);
+    if(has('害')) put(r.i,'害','',false,`支${z}害${P}支${pz}，暗损、妨害`);
+    if(has('破')) put(r.i,'破','',false,`支${z}破${P}支${pz}，破坏、离散`);
+    if(has('暗合')) put(r.i,'暗合','',false,`支${z}暗合${P}支${pz}，暗中牵绊`);
+  });
+  if(F.baseZ){
+    if(F.sui.chongBase) put(-1,'岁运相冲','',false,`${F.word}${F.gz}支${z}冲所行大运${F.baseGZ}支${F.baseZ}，岁运相冲、变动剧烈`);
+    F.sui.baseChong.forEach(b=>put(b.i,'大运冲','',false,`大运${F.baseGZ}支${F.baseZ}冲${BAZI_PAL[b.i]}支${b.pz}，十年主题逢冲、应期多在此`));
+  }
+  F.sanhe.forEach(s=>{
+    if(s.full) put(-1,'三合',s.w,true,`支${z}引动三合${s.w}局（${tip(s.tag)}${s.w}聚会${s.tag==='忌'?'成势':'得力'}）${s.tag==='忌'?'，库开则'+JI+'显现':'，大运助喜用'}`);
+    else put(-1,'半合',s.w,true,`支${z}半合、拱${s.w}局（${tip(s.tag)}${s.w}化神显，岁运引动${s.tag==='忌'?'为病':'则吉'}）`);
+  });
+  F.sanhui.forEach(s=>put(-1,'三会',s.w,true,`支${z}引动三会${s.w}局（${tip(s.tag)}${s.w}聚会${s.tag==='忌'?'成势':'得力'}）`));
+  F.xing.forEach(x=>{
+    if(x.full) put(-1,'三刑逢冲','',false,`命局${x.tri}三刑已全，岁运${z}来冲${x.hit.join('、')}，三刑逢冲、刑冲并见，主刑伤官非、变动剧烈`);
+    else put(-1,'刑中带冲','',false,`命局${x.in.join('')}已带半刑，岁运${z}至而${x.tri}三刑齐全，且${x.hit.join('、')}本相冲，刑中带冲，主刑伤官非、变动剧烈`);
+  });
+  if(BAZI_MU_KU.indexOf(z)>=0&&!F.zrel.some(r=>r.rel==='冲'||r.rel==='合')){
+    const storeWx=Object.keys(JU).filter(w=>JU[w][2]===z)[0]||'';
+    const tou=(HIDE[z]||[]).some(h=>N.gans.indexOf(h)>=0);
+    if(tou) put(-1,'墓库',storeWx,true,`支${z}（${storeWx}墓库）天干透出所藏，库开、所藏${storeWx}得用`);
+    else if(storeWx===F.dwx) put(-1,'墓库',storeWx,false,`支${z}（${storeWx}墓库）闭库无冲、天干不透，日主${N.dg}（${F.dwx}）入墓，根气收藏偏弱`);
+    else if(F.xi.has(storeWx)) put(-1,'墓库',storeWx,false,`支${z}（${storeWx}墓库）闭库，所藏${XI}${storeWx}被收，待岁运冲开、透出方显`);
+    else if(F.ji.has(storeWx)) put(-1,'墓库',storeWx,false,`支${z}（${storeWx}墓库）闭库，所藏${JI}${storeWx}蓄藏，岁运冲开则忌发`);
+    else put(-1,'墓库',storeWx,false,`支${z}（${storeWx}墓库）闭库静守`);
+  }
+  const seen={}, pl=pg=>(N.gans.filter(x=>x===pg).length>1?'两'+pg:pg);
+  F.grel.forEach(r=>{
+    const tdc=r.ke&&F.rel(r.i)==='冲';
+    if(r.he&&!seen['he'+r.pg]){ seen['he'+r.pg]=1; put(r.i,'天干合',r.he,r.huaOK,`天干${g}与${pl(r.pg)}${r.huaOK?('合化'+r.he):'合而不化（绊）'}，气机交合、羁绊`); }
+    if(r.he&&F.rel(r.i)==='合'&&!seen['yy'+r.i]){ seen['yy'+r.i]=1; put(r.i,'天合地合',r.he,r.huaOK,`天干${g}合${r.pal}干${r.pg}、地支${z}合${r.pal}支${N.zhis[r.i]}，干支俱合，成鸳鸯合，主和合顺遂、人事易得默契相助`); }
+    if(r.chong&&!tdc&&!seen['ch'+r.pg]){ seen['ch'+r.pg]=1; put(r.i,'天干冲','',false,`天干${g}与${pl(r.pg)}相冲，干头交战`); }
+    if(tdc&&!seen['tdc'+r.pg]){ seen['tdc'+r.pg]=1; put(r.i,'天克地冲','',false,`天干${g}与${pl(r.pg)}相战，且支${z}成天克地冲，引动剧烈`); }
+  });
+  if(F.kong) put(-1,'空亡','',false,`支${z}落日柱旬空，所谋易虚、宜落实`);
+  return out;
+}
+
+/* ============ 评级：喜忌计数定基础四等，再按结构升降 ============
+   吉为只见喜、凶为只见忌、余为平；比劫夺财遇空亡、冲提纲、岁运天克地冲、三刑冲日支、冲用神之根只降不升，
+   财官同临而合绊日柱者直落凶；合化为喜可由凶升中，冲去忌神之根可由凶升平、由平升吉。 */
+const BAZI_RANK_NAME={3:'吉',2:'平',1:'中',0:'凶'};
+const BAZI_RANK_ORDER=['凶','中','平','吉'];
+if(typeof window!=='undefined'){ window.BAZI_RANK_NAME=BAZI_RANK_NAME; window.BAZI_RANK_ORDER=BAZI_RANK_ORDER; }
+function baziJudgeRank(F){
+  const name=r=>BAZI_RANK_NAME[r], adj=[], criterion=[];
+  const base=(F.jiHits===0&&F.xiHits>0)?3:(F.xiHits===0&&F.jiHits>0)?0:2;
+  const high=r=>r===3||r===2, notBad=r=>r!==0;
+  const move=(label,to,ok)=>{ if(!ok(F.rank)) return; adj.push({ label:label, from:F.rank, to:to }); F.rank=to; };
+  F.baseRank=base; F.rank=base;
+  const biKong=F.natal('比劫')&&F.ji.has(F.dwx)&&F.kong;
+  const stepCai=['正财','偏财'].some(n=>F.stepMain.has(n)), stepGuan=['正官','七杀'].some(n=>F.stepMain.has(n));
+  const guanHe=stepCai&&stepGuan&&F.thd(2)&&F.ji.has(F.yinWx);
+  let heXi=0, heJi=0;
+  const count=w=>{ if(F.xi.has(w)) heXi++; else if(F.ji.has(w)) heJi++; };
+  /* 合化之多寡：天干五合按不同的原局天干各计一次，同干两见不重计；地支六合按所合之支各计一次 */
+  const heSeen=new Set();
+  F.grel.forEach(r=>{ if(r.he&&r.huaOK&&!heSeen.has(r.pg)){ heSeen.add(r.pg); count(r.huaWx); } });
+  F.zrel.forEach(r=>{ if(r.huaWx&&r.huaOK) count(r.huaWx); });
+  /* 冲提纲：运支自身冲月支，或流年所寄大运之支冲月支，皆算；十年根基动摇，运内流年难言吉 */
+  const selfChongYue=F.rel(1)==='冲', chongYue=selfChongYue||F.sui.baseChong.some(b=>b.i===1), tdc=F.sui.tdcBase, sanXingDay=F.xing.length>0&&F.rel(2)==='冲';
+  const chongXi=F.zrel.some(r=>r.rel==='冲'&&r.tag==='喜'), quJi=F.zrel.some(r=>r.rel==='冲'&&r.tag==='忌');
+  criterion.push({ key:'喜忌集合', basis:BZ_BASIS.yunXiJi, input:{ flipped:F.flipped, baseXi:Array.from(new Set(F.baseXi)), baseJi:Array.from(new Set(F.baseJi)) },
+    threshold:'行运翻转则用翻转后喜忌，否则用原局综合喜忌', result:{ xi:[...F.xi], ji:[...F.ji] } });
+  criterion.push({ key:'喜忌计数', basis:BZ_BASIS.yunCount, input:{ added:F.added, xi:[...F.xi], ji:[...F.ji] },
+    threshold:'天干一字与地支藏干各一字逐字计：属喜则 xiHits 加一，属忌则 jiHits 加一', result:{ xiHits:F.xiHits, jiHits:F.jiHits } });
+  if(F.kind==='流月') criterion.push({ key:'月令加权', basis:BZ_BASIS.yunMonth, input:{ monthWx:GAN_WX[F.main]||'', xi:[...F.xi], ji:[...F.ji] },
+    threshold:'流月地支本气已计一次，再补两次，合为三倍', result:{ xiHits:F.xiHits, jiHits:F.jiHits } });
+  criterion.push({ key:'基础评级', basis:BZ_BASIS.yunBase, input:{ xiHits:F.xiHits, jiHits:F.jiHits },
+    threshold:'jiHits 为零且 xiHits 大于零为吉；xiHits 为零且 jiHits 大于零为凶；余为平', result:name(base) });
+  if(biKong) move('比劫夺财遇空亡',1,high);
+  if(guanHe) move('财官同临合绊',0,notBad);
+  criterion.push({ key:'结构降档二', basis:BZ_BASIS.yunChong, input:{ biKong:biKong, guanHe:guanHe },
+    threshold:'比劫夺财遇流年空亡降为中；财官同临又天合地合日柱、官星合绊时降为凶', result:{ applied:biKong||guanHe, rating:name(F.rank) } });
+  if(heXi>heJi) move('合化为喜',1,r=>r===0);
+  else if(heJi>heXi) move('合化为忌',1,r=>r===3);
+  criterion.push({ key:'合化升降', basis:BZ_BASIS.yunChong, input:{ heXi:heXi, heJi:heJi },
+    threshold:'合化之神为喜而原判凶者升中；合化之神为忌而原判吉者降中', result:{ applied:heXi!==heJi, rating:name(F.rank) } });
+  if(chongYue) move(selfChongYue?'冲月支':'大运冲月支',1,notBad);
+  if(tdc) move('岁运天克地冲',1,notBad);
+  if(sanXingDay) move('三刑冲日支',1,notBad);
+  criterion.push({ key:'结构降档', basis:BZ_BASIS.yunChong, input:{ chongYue:chongYue, tdc:tdc, sanXingDay:sanXingDay },
+    threshold:'冲月柱、岁运天克地冲或三刑又冲日支时，吉、平一律降为中，凶不升', result:{ applied:chongYue||tdc||sanXingDay, rating:name(F.rank) } });
+  if(chongXi) move('冲用神之根',1,high);
+  criterion.push({ key:'冲用神之根', basis:BZ_BASIS.yunChong, input:{ chongXi:chongXi },
+    threshold:'用神之根逢冲且判根基动荡时，吉或平降为中', result:{ applied:chongXi, rating:name(F.rank) } });
+  if(!chongXi&&quJi){ move('冲去忌神之根',3,r=>r===2&&F.xiHits>0); move('冲去忌神之根',2,r=>r===0); }
+  criterion.push({ key:'忌神受冲', basis:BZ_BASIS.yunQuJi, input:{ quJi:quJi, chongXi:chongXi, xiHits:F.xiHits },
+    threshold:'冲去忌神之根：平且 xiHits 大于零升吉，凶降平；冲用神之根时不叠用', result:{ applied:quJi&&!chongXi, rating:name(F.rank) } });
+  criterion.push({ key:'评级', basis:BZ_BASIS.yunRating, input:{ baseRating:name(base), xiHits:F.xiHits, jiHits:F.jiHits },
+    threshold:'基础评级经冲用神之根与忌神受冲两条修正后定级', result:name(F.rank) });
+  F.adj=adj; F.criterion=criterion; F.rating=name(F.rank);
+  return F;
+}
+
+/* ============ 事件归域：逐域跑规则矩阵，按优先级排序、整句去重、按上限截断；空域留说明 ============ */
+function baziJudgeEvents(F){
+  const events=[], coverage=[], notes={}, dups=[], audit=[];
+  BAZI_DOMAINS.forEach(D=>{
+    const on=D.bands.indexOf(F.band)>=0, fired=[];
+    if(on) BAZI_EVENT_MATRIX.forEach(R=>{
+      if(R.d!==D.d) return;
+      const h=R.when(F);
+      if(h&&h.text) fired.push(Object.assign({ id:R.id, d:R.d, pri:R.pri, basis:R.basis, src:R.src }, h));
     });
-    // 三合、三会、半合、拱 引动（与曲线评分 step 9b 同口径）
-    const triMap={'申子辰':'水','亥卯未':'木','寅午戌':'火','巳酉丑':'金'};
-    for(const tri in triMap){
-      if(tri.indexOf(z)>=0){
-        const others=tri.split('').filter(c=>c!==z);
-        if(others.every(c=>BZ.zhis.includes(c))){
-          const w=triMap[tri];
-          if(jiEff.has(w)) keys.push(`支${z}引动三合${w}局（<span class="tip sha-xiong">忌神</span>${w}聚会成势），库开则<span class="tip sha-xiong">忌神</span>显现`);
-          else if(xiEff.has(w)) keys.push(`支${z}引动三合${w}局（<span class="tip sha-ji">用神</span>${w}聚会得力），大运助喜用`);
-        } else if(others.filter(c=>BZ.zhis.includes(c)).length===1){
-          const w=triMap[tri]; const ok=heHuaOK(w,BZ.gans.concat([g]),BZ.zhis.concat([z]),BZ.monthZ,null,BZ.siLing);
-          if(ok){ if(jiEff.has(w)) keys.push(`支${z}半合、拱${w}局（<span class="tip sha-xiong">忌神</span>${w}化神显，岁运引动为病）`); else if(xiEff.has(w)) keys.push(`支${z}半合、拱${w}局（<span class="tip sha-ji">用神</span>${w}化神显，岁运引动则吉）`); }
-        }
-      }
-    }
-    /* 三刑逢冲：三刑（寅巳申、丑戌未）已全者，岁运之支冲其三刑之一，刑上添冲；
-       命局只带两支者，岁运之支补齐三刑，而三刑之内本有相冲两支，刑中即带冲。两路皆主刑伤官非、变动剧烈。 */
-    [['寅','巳','申'],['丑','戌','未']].forEach(tri=>{
-      const inChart=tri.filter(x=>BZ.zhis.includes(x));
-      if(inChart.length<2) return;
-      const chongPair=tri.filter(x=>tri.some(y=>y!==x && pairIn(x,y,DIZHI_CHONG)));
-      if(inChart.length===3){
-        const hit=chongPair.filter(x=>pairIn(z,x,DIZHI_CHONG));
-        if(hit.length) keys.push(`命局${tri.join('')}三刑已全，岁运${z}来冲${hit.join('、')}，三刑逢冲、刑冲并见，主刑伤官非、变动剧烈`);
-      } else if(tri.includes(z)){
-        keys.push(`命局${inChart.join('')}已带半刑，岁运${z}至而${tri.join('')}三刑齐全，且${chongPair.join('、')}本相冲，刑中带冲，主刑伤官非、变动剧烈`);
-      }
+    fired.sort((a,b)=>a.pri-b.pri);
+    const kept=[], seen=new Set();
+    fired.forEach(h=>{
+      const text=h.text;
+      const base=String(text).replace(/[。；\s]+$/,'').trim();
+      if(seen.has(base)){ dups.push({ domain:D.d, line:text }); return; }
+      seen.add(base); kept.push(Object.assign({}, h, { text:text }));
     });
-    // 墓库闭库、入墓（仅当该墓库支未与命局冲、合时补注）
-    if(MU.includes(z) && !muTouched){
-      const storeWx={'辰':'水','戌':'火','丑':'金','未':'木'}[z];
-      const tou=(HIDE[z]||[]).some(h=>BZ.gans.includes(h));
-      if(tou) keys.push(`支${z}（${storeWx}墓库）天干透出所藏，库开、所藏${storeWx}得用`);
-      else if(storeWx===dwx) keys.push(`支${z}（${storeWx}墓库）闭库无冲、天干不透，日主${dg}（${dwx}）入墓，根气收藏偏弱`);
-      else if(xiEff.has(storeWx)) keys.push(`支${z}（${storeWx}墓库）闭库，所藏<span class="tip sha-ji">用神</span>${storeWx}被收，待岁运冲开、透出方显`);
-      else if(jiEff.has(storeWx)) keys.push(`支${z}（${storeWx}墓库）闭库，所藏<span class="tip sha-xiong">忌神</span>${storeWx}蓄藏，岁运冲开则忌发`);
-      else keys.push(`支${z}（${storeWx}墓库）闭库静守`);
-    }
-    // 天干五合、天干冲、天克地冲（命局同干合并为“两X”一次述；天克地冲须遍历各同干位置找真实冲处）
-    const ganSeen={};
-    const ganCnt=pg=>BZ.gans.filter(x=>x===pg).length;
-    const ganPl=pg=>ganCnt(pg)>1?('两'+pg):pg;
-    BZ.gans.forEach((pg,idx)=>{
-      const wa=GAN_WX[g], wb=GAN_WX[pg];
-      const he=tianGanHe(g,pg);
-      if(he && !ganSeen['he'+pg]){ ganSeen['he'+pg]=true; const ok=heHuaOK(he,BZ.gans.concat([g]),BZ.zhis.concat([z]),BZ.monthZ,[g,pg],BZ.siLing);
-        keys.push(`天干${g}与${ganPl(pg)}${ok?('合化'+he):'合而不化（绊）'}，气机交合、羁绊`); }
-      /* 鸳鸯合：岁运与命局同柱天干五合、地支六合两两相应，古称鸳鸯合（天地合），主和合顺遂、人事易得默契相助 */
-      if(he && pairIn(z,BZ.zhis[idx],DIZHI_HE6) && !ganSeen['yy'+idx]){ ganSeen['yy'+idx]=true;
-        keys.push(`天干${g}合${PALACE[idx]}干${pg}、地支${z}合${PALACE[idx]}支${BZ.zhis[idx]}，干支俱合，成鸳鸯合，主和合顺遂、人事易得默契相助`); }
-      const tdc=(WX_KE[wa]===wb||WX_KE[wb]===wa) && pairIn(z,BZ.zhis[idx],DIZHI_CHONG);
-      if(pairIn(g,pg,TIANGAN_CHONG) && !tdc && !ganSeen['ch'+pg]){ ganSeen['ch'+pg]=true; keys.push(`天干${g}与${ganPl(pg)}相冲，干头交战`); }
-      if(tdc && !ganSeen['tdc'+pg]){ ganSeen['tdc'+pg]=true; keys.push(`天干${g}与${ganPl(pg)}相战，且支${z}成天克地冲，引动剧烈`); }
-    });
-    const baseRating = (jiHits===0&&xiHits>0)?'吉' : (xiHits===0&&jiHits>0)?'凶' : '平';
-    let rating = baseRating;
-    criterion.push({key:'基础评级', basis:BZ_BASIS.yunBase, input:{xiHits, jiHits},
-      threshold:'jiHits 为零且 xiHits 大于零为吉；xiHits 为零且 jiHits 大于零为凶；余为平',
-      result:baseRating});
-    /* keys 内含 HTML 标签，“用神”与“之根”之间夹着 </span>，降档规则的正则须容忍该标签方可命中。 */
-    const chongXi=keys.some(k=>/用神(<\/span>)?之根/.test(k) && /根基动荡/.test(k));
-    const quJi   =keys.some(k=>/去病之吉/.test(k));
-    if(chongXi && (rating==='吉'||rating==='平')) rating='中';
-    criterion.push({key:'冲用神之根', basis:BZ_BASIS.yunChong, input:{chongXi},
-      threshold:'用神之根逢冲且判根基动荡时，吉或平降为中',
-      result:{applied:chongXi, rating}});
-    // 冲去忌神之根为“去病”：兼引动用神则上调为吉；纯助忌神而去病者，凶象减等为平
-    if(!chongXi && quJi){
-      if(rating==='平' && xiHits>0) rating='吉';
-      else if(rating==='凶') rating='平';
-    }
-    criterion.push({key:'去病之吉', basis:BZ_BASIS.yunQuJi, input:{quJi, chongXi, xiHits},
-      threshold:'冲去忌神之根为去病：平且 xiHits 大于零升吉，凶降平；冲用神之根时不叠用',
-      result:{applied:quJi&&!chongXi, rating}});
-    criterion.push({key:'评级', basis:BZ_BASIS.yunRating, input:{baseRating, xiHits, jiHits},
-      threshold:'基础评级经冲用神之根与去病之吉两条修正后定级',
-      result:rating});
-    const xiStr=(HIDE[z]||[z]).filter(h=>xiEff.has(GAN_WX[h])).map(h=>h+GAN_WX[h]).join(' ');
-    const jiStr=(HIDE[z]||[z]).filter(h=>jiEff.has(GAN_WX[h])).map(h=>h+GAN_WX[h]).join(' ');
-    const eff= xiHits>jiHits ? ('<span class="tip sha-ji">助喜用</span>（'+(xiStr||GAN_WX[g])+'）') : jiHits>xiHits ? ('<span class="tip sha-xiong">助忌神</span>（'+(jiStr||GAN_WX[g])+'）') : xiHits>0 ? ('<span class="tip sha-neutral">喜忌交参</span>（<span class="sha-axis">喜</span>'+(xiStr||GAN_WX[g])+' <span class="sha-axis">忌</span>'+(jiStr||GAN_WX[g])+'）') : '中性（不助不损）';
-    // 天干亦助喜忌的纯文本说明：附于关键引动句（keys）末尾；地支藏干已含该天干字时不重复
-    if(jiEff.has(GAN_WX[g]) && (jiStr||'').indexOf(g)<0) keys.push('天干'+g+'亦助忌神');
-    else if(xiEff.has(GAN_WX[g]) && (xiStr||'').indexOf(g)<0) keys.push('天干'+g+'亦助喜用');
-    // ===== 关键引动，生活模块含义：数据驱动，绑定命局已判结论，补机械干支动作未译之人事物 =====
-    const lifeTrig=[];
-    const tgSet=new Set([tenGod(dg,g)]); (HIDE[z]||[]).forEach(h=>tgSet.add(tenGod(dg,h)));
-    const isMaleLocal=(BZ.sex===1||BZ.sex==='男'||BZ.sex===true);
-    const SHENG={'木':'火','火':'土','土':'金','金':'水','水':'木'};
-    const yinWx=Object.keys(SHENG).find(w=>SHENG[w]===dwx); // 生我=印星
-    const shangWx=SHENG[dwx]; // 我生=食伤
-    const wealthWx=WX_KE[dwx]; // 我克=财星
-    const killWx=Object.keys(WX_KE).find(w=>WX_KE[w]===dwx); // 克我=官杀
-    const caip= tgSet.has('正财')||tgSet.has('偏财');
-    const guanp=tgSet.has('正官')||tgSet.has('七杀');
-    const bijp= tgSet.has('比肩')||tgSet.has('劫财');
-    const yinp= tgSet.has('正印')||tgSet.has('偏印');
-    const shangp=tgSet.has('食神')||tgSet.has('伤官');
-    // 人生阶段：依“该运起运年龄”过滤不合现实逻辑之模块（少年未立业、无婚育；晚年事业已退且长辈多不在）
-    const age=step.age;
-    const isChild=age<16;   // 童年少年期
-    const isLate =age>=60;  // 晚年期
-    // 学业（少年、青年进修期 <24 岁）：与事业同源十神、换学业语境；24 岁后由事业段承担
-    const study=[];
-    if(!isLate && age<24){
-      if(age<7){   // 幼儿（<7）：无学业可言，只论成长发育（与 xuanji-lib baziInfant 同口径）
-        study.push(jiEff.has(yinWx)?'宜养正、勿过虑':'身心成长顺、启蒙养正');
-      } else {
-        if(yinp)  study.push(jiEff.has(yinWx)?'印星为忌、思多行少、课业易滞':'印星得引，学业顺遂、师长提携、文书考试有利');
-        if(shangp)study.push(jiEff.has(shangWx)?'食伤为忌、言动宜慎、易分心':'食伤得引，才艺表达、兴趣发展');
-        if(guanp) study.push(jiEff.has(killWx)?'官杀为忌、课业压力大':'官杀得引，纪律自觉、升学节点可期');
-        if(caip)  study.push(age<16?(jiEff.has(wealthWx)?'财星为忌、家计不宽、学业用度宜节':'财星得引，家资助力、学用无忧'):(jiEff.has(wealthWx)?'财星为忌、易分心外物、开销宜控':'财星得引，零用宽裕'));
-        if(bijp)  study.push(jiEff.has(dwx)?'比劫为忌、同辈竞争、心神易分':'比劫得引，同学互助、竞争得胜');
-      }
-      if(study.length) lifeTrig.push('学业：'+study.join('；'));
-    }
-    // 事业：仅青壮年立业期（24–59 岁）；印星“长辈荫庇”亦仅此阶段成立。
-    // 财星与比劫夺财归“财”模块：同一引动分语境，事业段只留权贵压力、竞争与同辈之助
-    const career=[];
-    if(!isLate && age>=24){
-      if(guanp) career.push(jiEff.has(killWx)?'官杀得引却<span class="tip sha-xiong">为忌</span>，压力易增':'官杀得引，事业权贵有利');
-      if(bijp)  career.push(jiEff.has(dwx)?'比劫并起，竞争分力、宜借团队之势':'比劫帮扶，得同辈之助');
-      if(yinp)  career.push(jiEff.has(yinWx)?'印旺<span class="tip sha-xiong">为忌</span>，思多行少':'印星生身，得长辈荫庇');
-      if(shangp)career.push(jiEff.has(shangWx)?'食伤<span class="tip sha-xiong">为忌</span>，言动宜慎':'食伤泄秀，才华得展');
-      if(career.length) lifeTrig.push('事业：'+career.join('；'));
-    }
-    // 财（投资破财）：与事业同阶段；财星、偏财投机与比劫夺财归此，
-    // 财库开合按库之唯一口径（逢冲刑开库、逢六合锁库）
-    const wealth=[];
-    if(!isLate && age>=24){
-      if(caip)  wealth.push(jiEff.has(wealthWx)?'财星得引却<span class="tip sha-xiong">为忌</span>，财来财去宜守':'财星得引，财运利好');
-      if(tgSet.has('偏财')) wealth.push(jiEff.has(wealthWx)?'偏财为忌，投资宜慎、防耗':'偏财得引，外财投资之机');
-      if(bijp && jiEff.has(dwx)) wealth.push('比劫夺财，钱财防散、合伙宜明算账');
-      if(tgSet.has('劫财') && jiEff.has(dwx)) wealth.push('劫财旺，投机宜慎、防风险破耗');
-      const kuZ=A&&A.muku&&A.muku.caiKuZhi;
-      if(kuZ && BZ.zhis.includes(kuZ)){
-        if(pairIn(z,kuZ,DIZHI_HE6)) wealth.push('支'+z+'合财库'+kuZ+'，库门锁闭、财藏待冲开');
-        else if(pairIn(z,kuZ,DIZHI_CHONG)||pairIn(z,kuZ,DIZHI_XING)) wealth.push('支'+z+'冲开财库'+kuZ+'，财源开合、得失多在此时');
-      }
-      if(wealth.length) lifeTrig.push('财：'+wealth.join('；'));
-    }
-    // 迁移（搬迁远行）：驿马临运与四生之冲两路；宫位动象已归各模块，此处只补出行与居所迁移语境
-    const move=[];
-    {
-      const yimaZhi=[JU_OF[BZ.yearZ],JU_OF[BZ.dayZ]].map(ju=>ju&&YIMA[ju]).filter(Boolean);
-      if(yimaZhi.indexOf(z)>=0) move.push('驿马临运，奔波远行、动中得利，宜外出发展');
-      const shengPairs=[['寅','申'],['巳','亥']];
-      if(BZ.zhis.some(pz=>shengPairs.some(p=>pairIn(z,pz,DIZHI_CHONG)&&p.indexOf(z)>=0&&p.indexOf(pz)>=0)))
-        move.push('四生之冲临运，出行变动、车马之扰，远途宜慎');
-      if(move.length) lifeTrig.push('迁移：'+move.join('；'));
-    }
-    // 官非（诉讼纠纷）：伤官见官（官为喜用）与官杀为忌无印化两路；是非刑责归此，事业段只留权贵与压力
-    const dispute=[];
-    if(!isLate && age>=24){
-      const chartHasGuan=BZ.gans.some(x=>GAN_WX[x]===killWx)||BZ.zhis.some(zz=>(HIDE[zz]||[]).some(h=>GAN_WX[h]===killWx));
-      if(tgSet.has('伤官')&&chartHasGuan&&xiEff.has(killWx)) dispute.push('伤官见官，恃才犯上、官非口舌，宜循礼自守');
-      if(guanp&&jiEff.has(killWx)&&!yinp) dispute.push('官杀为忌又无印化，是非纠缠、防刑责加身，宜守规矩');
-      if(dispute.length) lifeTrig.push('官非：'+dispute.join('；'));
-    }
-    // 婚姻感情：少年无解；晚年不谈婚恋机缘与桃花红鸾，仅留夫妻宫（伴侣、居处）变动
-    const marry=[];
-    if(!isChild){
-      if(!isLate){
-        if(isMaleLocal){ if(caip)  marry.push(jiEff.has(wealthWx)?'妻星（财星）得引却<span class="tip sha-xiong">为忌</span>，感情易生波':'妻星（财星）得引，婚恋机缘易动'); }
-        else           { if(guanp) marry.push(jiEff.has(killWx)?'夫星（官杀）得引却<span class="tip sha-xiong">为忌</span>，感情易生波':'夫星（官杀）得引，婚恋机缘易动'); }
-        if(pairIn(z,BZ.dayZ,DIZHI_CHONG)||pairIn(z,BZ.dayZ,DIZHI_HE6)) marry.push('夫妻宫动，感情易波动或有缘');
-        const thZhi=[JU_OF[BZ.yearZ],JU_OF[BZ.dayZ]].map(ju=>ju&&TAOHUA[ju]).filter(Boolean);
-        if(thZhi.indexOf(z)>=0) marry.push('桃花临运，情缘信号显露');
-        if(HONGLUAN[BZ.yearZ]===z||HONGLUAN[BZ.dayZ]===z) marry.push('红鸾临运，婚喜易动');
-      } else if(pairIn(z,BZ.dayZ,DIZHI_CHONG)||pairIn(z,BZ.dayZ,DIZHI_HE6)) {
-        marry.push('夫妻宫动，晚景伴侣或居处易有变');
-      }
-      if(marry.length) lifeTrig.push('婚姻：'+marry.join('；'));
-    }
-    // 家庭子女：宫位取主流口径，年柱祖辈宫、月柱父母宫、时柱子女宫（年祖月父日妻时子）；
-    // 子女宫、子女星（非童年、非晚年，免“添丁”之误）；儿童、青少年（<24 岁）家庭预判带“学业联动”：
-    // 家宅不宁则学业心境受扰，家宅安宁则学业得靠；祖辈宫动亦影响家宅根基
-    const fam=[];
-    if(!isLate){
-      const fBad=pairIn(z,BZ.zhis[1],DIZHI_CHONG)||pairIn(z,BZ.zhis[1],DIZHI_XING)||pairIn(z,BZ.zhis[1],DIZHI_HAI);
-      const fGood=pairIn(z,BZ.zhis[1],DIZHI_HE6)||pairIn(z,BZ.zhis[1],DIZHI_ANHE);
-      if(fBad) fam.push(age<24?(age<7?'父母宫动、家宅不宁，起居心绪宜安顿、宜安其心':'父母宫动、家宅不宁，学业心境易受扰、宜安其心'):'父母宫动，家宅易变动宜多沟通');
-      else if(fGood) fam.push(age<24?(age<7?'父母宫合、家宅安宁，幼年安稳、成长顺遂':'父母宫合、家宅安宁，学业得靠、成长顺遂'):'父母宫合、家宅和睦，长辈助力顺');
-      if(pairIn(z,BZ.zhis[0],DIZHI_CHONG)||pairIn(z,BZ.zhis[0],DIZHI_XING)||pairIn(z,BZ.zhis[0],DIZHI_HAI)) fam.push(isChild?'祖辈宫动、家宅根基有变，宜安其心':'祖辈宫动、祖荫家声有变，宜敬祖顾家');
-    }
-    if(!isChild){
-      if(pairIn(z,BZ.zhis[3],DIZHI_CHONG)||pairIn(z,BZ.zhis[3],DIZHI_XING)) fam.push(isLate?'子女宫动，子女境缘易有变':'子女宫动，子女缘有波动、宜用心经营');
-      const childWx=isMaleLocal?killWx:shangWx;
-      if(!isLate && (isMaleLocal?guanp:shangp)) fam.push(jiEff.has(childWx)?'子女星得引却<span class="tip sha-xiong">为忌</span>，子女缘易生波折、宜用心维系':'子女星得引，子女缘厚易有添丁之喜');
-    }
-    if(fam.length) lifeTrig.push('家庭：'+fam.join('；'));
-    // 性格健康：各年龄段皆相关；按喜忌引动多寡分主次，且织入该步引动字（数据驱动、逐层各异），避免好坏并列、逐层雷同
-    const heal=[];
-    if(xiHits>jiHits) heal.push((xiStr?xiStr.replace(/ /g,'、')+'引动，':'')+'身心得养，健康少扰');
-    else if(jiHits>xiHits) heal.push((jiStr?jiStr.replace(/ /g,'、')+'引动，':'')+'<span class="tip sha-xiong">忌神</span>得势，健康宜调护');
-    else if(xiHits>0) heal.push('喜忌相参，身心平稳、宜规律作息');
-    if(YANGREN_LUQIAN[dg]===z) heal.push('羊刃临运，防外伤血光');
-    if(XUEREN[dg]===z) heal.push('血刃临运，防外伤血光');
-    if(heal.length) lifeTrig.push('健康：'+heal.join('；'));
-    return {gz:step.gz, gan:g, zhi:z, kind:step.kind, age:step.age, year:step.year, rating, eff, xiHits, jiHits, keys, lifeTrig, yunFlip, criterion};
+    const shown=kept.slice(0, D.cap);
+    if(shown.length) events.push.apply(events, shown);
+    else if(on) notes[D.d]=D.empty;
+    coverage.push({ domain:D.d, applicable:on, count:shown.length, fired:kept.length, cap:D.cap, basis:D.basis, src:D.src,
+      note:(on&&!shown.length)?D.empty:'' });
+    const bad=shown.filter(h=>!(h.ev&&h.ev.length));
+    audit.push({ domain:D.d, off:!on, noBasis:shown.length>0&&!D.basis, noSrc:shown.length>0&&!D.src, noEvidence:bad.map(h=>h.id),
+      overCap:kept.length>D.cap, truncated:kept.length-shown.length });
+  });
+  F.events=events; F.coverage=coverage; F.notes=notes;
+  const rows=coverage.filter(c=>c.applicable);
+  F.matrix={ order:rows.filter(c=>c.count>0).map(c=>c.domain), coverage:rows, missing:rows.filter(c=>!c.count).map(c=>c.domain),
+    audit:{ unknownDomains:[], noBasis:audit.filter(a=>a.noBasis).map(a=>a.domain), noSrc:audit.filter(a=>a.noSrc).map(a=>a.domain),
+      noEvidence:audit.filter(a=>a.noEvidence.length).map(a=>a.domain), overCap:audit.filter(a=>a.overCap).map(a=>a.domain),
+      dups:dups, ok:audit.every(a=>a.off||(!a.noBasis&&!a.noSrc&&!a.noEvidence.length)) } };
+  return F;
+}
+
+/* ============ 计分：天干正负十二、地支本气正负十、藏干各正负五，合成后按本步评级落档 ============
+   曲线与表格同读这一份分数：档位由评级定，档内高低由喜忌计数定，前五年偏天干、后五年偏地支。 */
+const BAZI_SCORE={ base:50, gan:12, zhi:10, hide:5, span:32, frontGan:0.7, frontZhi:0.3 };
+const BAZI_RANK_BAND={ 3:[76,10], 2:[52,8], 1:[36,6], 0:[22,8] };
+function baziJudgeScore(F){
+  const wx=h=>GAN_WX[h]||'', sign=w=>(F.xi.has(w)?1:(F.ji.has(w)?-1:0));
+  const gp=BAZI_SCORE.gan*sign(wx(F.g));
+  const zp=F.hide.map(h=>BAZI_SCORE.hide*sign(wx(h)));
+  zp[0]=BAZI_SCORE.zhi*sign(wx(F.main));
+  const sum=zp.reduce((a,b)=>a+b,0), band=BAZI_RANK_BAND[F.rank];
+  const map=v=>{ const t=Math.max(-1,Math.min(1,v/BAZI_SCORE.span)); return Math.round(band[0]+band[1]*t); };
+  const tagOf=w=>(F.xi.has(w)?'喜':(F.ji.has(w)?'忌':'中')), signed=v=>(v>=0?'+':'')+v;
+  const parts=['天干'+F.g+'（'+tagOf(wx(F.g))+signed(gp)+'）',
+    '地支'+F.z+'['+F.hide.map((h,i)=>h+'('+tagOf(wx(h))+signed(zp[i])+')').join(' ')+']',
+    '评级'+F.rating+(F.adj.length?'，'+F.adj.map(a=>a.label+'，'+BAZI_RANK_NAME[a.from]+'转'+BAZI_RANK_NAME[a.to]).join('；'):'')];
+  F.score={ rank:F.rank, rating:F.rating, full:map(gp+sum), front:map(gp*BAZI_SCORE.frontGan+sum*BAZI_SCORE.frontZhi),
+    back:map(gp*BAZI_SCORE.frontZhi+sum*BAZI_SCORE.frontGan), parts:parts };
+  return F;
+}
+
+/* ============ 结论表出口：一步岁运一份结论，页面各模块与导出一律读此 ============ */
+function baziJudgeStep(BZ, A, step, baseGZ, flipGZ){
+  const F=baziStepFacts(BZ, A, step, baseGZ, flipGZ);
+  const rels=baziStepRels(F);
+  baziJudgeRank(F);
+  const z=F.z, g=F.g, gw=GAN_WX[g]||'';
+  const xiStr=F.hide.filter(h=>F.xi.has(GAN_WX[h])).map(h=>h+GAN_WX[h]).join(' ');
+  const jiStr=F.hide.filter(h=>F.ji.has(GAN_WX[h])).map(h=>h+GAN_WX[h]).join(' ');
+  let eff='中性（不助不损）';
+  if(F.xiHits>F.jiHits) eff='<span class="tip sha-ji">助喜用</span>（'+(xiStr||gw)+'）';
+  else if(F.jiHits>F.xiHits) eff='<span class="tip sha-xiong">助忌神</span>（'+(jiStr||gw)+'）';
+  else if(F.xiHits>0) eff='<span class="tip sha-neutral">喜忌交参</span>（<span class="sha-axis">喜</span>'+(xiStr||gw)+' <span class="sha-axis">忌</span>'+(jiStr||gw)+'）';
+  F.eff=eff;
+  if(F.ji.has(gw)&&jiStr.indexOf(g)<0) rels.push({ i:-1, rel:'天干助忌', wx:gw, ok:false, text:'天干'+g+'亦助忌神' });
+  else if(F.xi.has(gw)&&xiStr.indexOf(g)<0) rels.push({ i:-1, rel:'天干助喜', wx:gw, ok:false, text:'天干'+g+'亦助喜用' });
+  F.rels=rels; F.keys=rels.map(r=>r.text); F.xiWx=[...F.xi]; F.jiWx=[...F.ji];
+  baziJudgeEvents(F);
+  baziJudgeScore(F);
+  return F;
+}
+
+/* 岁运引动出口：保留原有字段名，合婚、择日两页与大运表照旧读取；judge 为整份结论表。
+   baseGZ 为流年所寄之大运，只流年传；flipGZ 为翻转所并之上层干支，流月并流年、流日并流月，缺省同 baseGZ */
+function evalGZ(BZ, A, step, baseGZ, flipGZ){
+  if(!step.gz) return { gz:'', kind:step.kind, age:step.age, year:step.year, empty:true, criterion:[], keys:[], events:[], coverage:[], score:null };
+  const C=baziJudgeStep(BZ, A, step, baseGZ, flipGZ);
+  return { gz:C.gz, gan:C.g, zhi:C.z, kind:C.kind, age:C.age, year:C.year, rating:C.rating, eff:C.eff, xiHits:C.xiHits, jiHits:C.jiHits,
+    xiWx:C.xiWx, jiWx:C.jiWx, keys:C.keys, matrix:C.matrix, yunFlip:C.yunFlip, criterion:C.criterion,
+    events:C.events, coverage:C.coverage, score:C.score, judge:C };
+}
+
+/* 单柱计分入口：只有干支、没有步可读之处，按干支立一步取分，返回与结论表同源的整运、前五年、后五年分数；flipGZ 为翻转所并之上层 */
+function baziGzScore(BZ, A, gz, kind, age, flipGZ){
+  return baziJudgeStep(BZ, A, { gz:gz, gan:gz[0], zhi:gz[1], kind:kind||'大运', age:(age==null?30:age), year:0 }, null, flipGZ).score;
+}
+
+/* 综合运势权重：大运主导；大运加流年、大运加流月为两层，大运、流月、流日为三层 */
+const YUN_W_TWO={ dayun:0.55, leaf:0.45 }, YUN_W_THREE={ dayun:0.40, mid:0.30, leaf:0.30 };
+/* 综合运势分：两层传大运分与流年或流月分，三层再传流月分；各层分数乘权重相加后取整，未起运之年大运分记基准分 */
+function yunComposite(dy, mid, leaf){
+  const dyScore=(dy==null?BAZI_SCORE.base:dy);
+  if(mid==null) return Math.round(dyScore*YUN_W_TWO.dayun+leaf*YUN_W_TWO.leaf);
+  return Math.round(dyScore*YUN_W_THREE.dayun+mid*YUN_W_THREE.mid+leaf*YUN_W_THREE.leaf);
 }
 
 function baziYunDong(BZ, A, dy, liuNianYear){
-  const steps=dy.steps.map(s=>evalGZ(BZ,A,s,null));
+  const steps=dy.steps.map(s=>Object.assign(evalGZ(BZ,A,s,null), {jtA:s.jtA, jtB:s.jtB}));
   let liuNian=null;
   // 历史盘守卫：出生距今 >120 年（无"当前年份"概念）时不生成"当前流年"行，
   // 否则默认取今年（如 2026）对 570 年古人出"流年 2026"荒谬（1456 岁）。
@@ -3747,7 +4381,7 @@ function baziYunDong(BZ, A, dy, liuNianYear){
     /* 流年之扶抑净值须与其所寄之大运并计：大运管十年、流年管一年而同参，流年不另起炉灶。 */
     const _ay=(typeof getActiveYun==='function')?getActiveYun(BZ):null;
     const _baseGZ=(_ay&&_ay.step&&_ay.step.gz)||'';
-    liuNian=Object.assign({year:ty}, evalGZ(BZ,A,{gz:gzLn, gan:gzLn[0], zhi:gzLn[1], age:ty-BZ.birthYear, year:ty, kind:'流年'}, _baseGZ));
+    liuNian=Object.assign({year:ty}, evalGZ(BZ,A,{gz:gzLn, gan:gzLn[0], zhi:gzLn[1], age:ty-BZ.birthYear+1, year:ty, kind:'流年'}, _baseGZ));
   }catch(e){}
   return {start:dy.start, steps, liuNian};
 }

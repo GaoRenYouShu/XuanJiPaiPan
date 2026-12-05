@@ -93,7 +93,7 @@
     '灾煞': '带灾煞，防意外刑伤、血光之灾，出行谨慎',
     '劫煞': '带劫煞，防财物劫夺、不测损耗',
     '红鸾': '红鸾临运，婚喜信号、缔缘之象',
-    '天喜': '天喜临运，喜事有应、家和事顺',
+    '天喜': '天喜临运，喜事可期、家和事顺',
     '将星': '将星临运，掌事得力、威望有增',
     '华盖': '华盖临运，才思独运、宜静思深造',
     '血刃（盲派）': '血刃临运，防外伤血光、出行留意。盲派以羊刃之冲取血刃，与通书按日干起之血刃歌诀属不同体系，两法并见各具其义',
@@ -182,7 +182,7 @@
     const open = (typeof pairIn === 'function') && (BZ.zhis || []).some(pz => pairIn(z, pz, DIZHI_CHONG) || pairIn(z, pz, DIZHI_XING));
     const kw = cai && guan ? '财官' : (cai ? '财' : '官');
     const text = open
-      ? `支${z}为${kw}之库，逢冲刑库门洞开，库中${kw}得用、财官事有应`
+      ? `支${z}为${kw}之库，逢冲刑库门洞开，库中${kw}得用、财官之事可期`
       : `支${z}为${kw}之库，库门未开，${kw}藏而待引，宜待冲开`;
     return { kw, open, text };
   }
@@ -199,7 +199,7 @@
     const open = ku.find(o => chong(o) || xing(o));
     if (open) {
       const rel = (chong(open) ? '冲' : '') + (xing(open) ? '刑' : '');
-      return `岁运${stepZ}${rel}命局${open.z}之库，库门洞开，库中${open.k.kw}得用、此步财官事有应`;
+      return `岁运${stepZ}${rel}命局${open.z}之库，库门洞开，库中${open.k.kw}得用、财官之事可期`;
     }
     const he = ku.find(he6);
     if (he) return he.k.open

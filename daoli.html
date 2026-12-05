@@ -206,6 +206,12 @@ body{
 
 .big-date .ym{font-size:14px;color:var(--ink2);margin-top:var(--sp-1)}
 
+.lunar-info{text-align:center}
+
+.lunar-info .ln{font-size:18px;font-weight:700}
+
+.lunar-info .zodiac{font-size:13px;color:var(--ink2);margin-top:var(--sp-1)}
+
 @media(max-width:640px){
 .grid{grid-template-columns:repeat(3,1fr);gap:var(--sp-2)}
 
@@ -792,8 +798,6 @@ body:has(.page-daoli) .scroll-jump:not(.show){display:none}
 
 .page-daoli .cal-cell.today{background:var(--dao);box-shadow:none}
 
-.page-daoli .cal-cell.today.zhai{background:var(--dao)}
-
 .page-daoli .cal-cell.zhai{background:transparent}
 
 .page-daoli .cal-cell .festival{color:var(--red);font-weight:400}
@@ -830,6 +834,11 @@ body:has(.page-daoli) .scroll-jump:not(.show){display:none}
 .page-daoli .big-date .d{color:var(--dao);font-family:var(--font-serif);font-weight:400;font-size:42px}
 
 .page-daoli .big-date .ym{font-size:12.5px;letter-spacing:.2em;text-indent:.2em;color:var(--dao-ink2)}
+
+.page-daoli .lunar-info .ln{color:var(--dao-deep);font-family:var(--font-serif);font-weight:400;
+  font-size:22px;letter-spacing:.14em;text-indent:.14em}
+
+.page-daoli .lunar-info .zodiac{font-size:12px;letter-spacing:.06em;color:var(--dao-ink2);margin-top:var(--sp-2)}
 
 @media(max-width:640px){
 .page-daoli .big-date .d{font-size:36px}

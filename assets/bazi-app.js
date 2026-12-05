@@ -12,7 +12,7 @@
  * 八字排盘对外数据接口（门面层）
  *
  * 定位：把站内既有引擎（bazi-data.js 的 baziAnalysis、pillarShaMerged、baziDaYunSteps 等，
- *       xuanji-lib.js 的 getAnalysis、pillarScoreParts）封装为一个稳定的纯数据接口，
+ *       xuanji-lib.js 的 getAnalysis）封装为一个稳定的纯数据接口，
  *       供第三方以 lunar.js 的方式直接调用，返回结构化 JSON，不含任何 HTML 与 DOM 操作。
  *
  * 纪律：本模块只做“取参、装配、整理输出”，一律复用既有引擎函数，
@@ -27,8 +27,8 @@
  *   lunar.js      Solar
  *   app.js        GAN_WX、ZHI_WX
  *   bazi-data.js  adjustZiShi、trueSolarTime、wuShuDun、HIDE、GAN、ZHI_ORDER、tenGod、
- *                 nayinOf、getChangSheng、kongWang、pillarSha、pillarShaMerged、baziDaYunSteps
- *   xuanji-lib.js   getAnalysis、pillarScoreParts、YUN_W_DAYUN、YUN_W_SUB
+ *                 nayinOf、getChangSheng、kongWang、pillarSha、pillarShaMerged、baziDaYunSteps、evalGZ、baziGzScore、yunComposite
+ *   xuanji-lib.js   getAnalysis
  * ============================================================ */
 
 var BAZI_API_VERSION = '1.1.0';
@@ -293,13 +293,11 @@ function buildBaziState(input) {
   return built;
 }
 
-/* 内部：流年评分（评分原语与权重取自 xuanji-lib.js 的 pillarScoreParts 与 YUN_W_DAYUN/YUN_W_SUB，
- *   与页面一生运势曲线同口径；本函数仅遍历年份、组装对外 JSON 并做兜底守卫） */
+/* 内部：流年评分（每步岁运只读一份结论表，分数与评级同页面岁运各表，综合分为大运 0.55 加流年 0.45、与页面一生运势曲线同一算式；
+ *   所寄大运未起运时大运分记基准分。本函数仅遍历年份、组装对外 JSON） */
 function _apiLiuNian(BZ, An, dySteps, fromYear, toYear) {
   var out = [];
   if (!BZ.birthYear || !dySteps || !dySteps.length) return out;
-  var w1 = (typeof YUN_W_DAYUN !== 'undefined') ? YUN_W_DAYUN : 0.55;
-  var w2 = (typeof YUN_W_SUB !== 'undefined') ? YUN_W_SUB : 0.45;
   var real = dySteps.filter(function (s) { return s.gz && !s.empty; });
   for (var yy = fromYear; yy <= toYear; yy++) {
     var st = null;
@@ -308,15 +306,17 @@ function _apiLiuNian(BZ, An, dySteps, fromYear, toYear) {
     }
     var idx = ((yy - 4) % 60 + 60) % 60;
     var lnGZ = GAN[idx % 10] + ZHI_ORDER[idx % 12];
-    var dyP = st ? pillarScoreParts(st.gz, An) : null;
-    var lnP = pillarScoreParts(lnGZ, An);
-    var dyScore = dyP ? dyP.full : 50;
+    var age = yy - BZ.birthYear + 1;
+    var dyP = st ? baziGzScore(BZ, An, st.gz, '大运', st.age) : null;
+    var ln = evalGZ(BZ, An, { gz: lnGZ, gan: lnGZ[0], zhi: lnGZ[1], kind: '流年', age: age, year: yy }, st ? st.gz : null);
+    var dyScore = dyP ? dyP.full : BAZI_SCORE.base;
     out.push({
-      year: yy, age: yy - BZ.birthYear + 1,
+      year: yy, age: age,
       daYunGanZhi: st ? st.gz : null, liuNianGanZhi: lnGZ,
-      daYunScore: dyScore, liuNianScore: lnP.full,
-      score: Math.round(dyScore * w1 + lnP.full * w2),
-      daYunReason: dyP ? dyP.parts.join(' ') : '', liuNianReason: lnP.parts.join(' ')
+      daYunScore: dyScore, liuNianScore: ln.score.full,
+      score: yunComposite(dyScore, null, ln.score.full),
+      rating: ln.rating,
+      daYunReason: dyP ? dyP.parts.join(' ') : '', liuNianReason: ln.score.parts.join(' ')
     });
   }
   return out;
@@ -413,8 +413,8 @@ function getBazi(input) {
       out.daYun = {
         startAge: dy.start.age, startMonth: dy.start.month, startSolar: dy.start.solar,
         steps: dy.steps.filter(function (s) { return s.gz && !s.empty; }).map(function (s) {
-          var p = pillarScoreParts(s.gz, An);
-          return { ganZhi: s.gz, gan: s.gz[0], zhi: s.gz[1], age: s.age, year: s.year,
+          var p = baziGzScore(BZ, An, s.gz, '大运', s.age);
+          return { ganZhi: s.gz, gan: s.gz[0], zhi: s.gz[1], age: s.age, year: s.year, rating: p.rating,
             tenGodGan: tenGod(BZ.dayGan, s.gz[0]), naYin: nayinOf(s.gz), score: p.full };
         })
       };
@@ -849,7 +849,7 @@ function renderConfirmPanel(yg,yz,mg,mz,dg,dz,tg,tz,cands,candYears,span){
         yGZ=ec.getYear(); mGZ=ec.getMonth(); dGZ=ec.getDay();
       }
       const gz=yGZ+mGZ+dGZ+tg+tz;
-      h+=`<tr><td>${fmtAstroDate(dt)} ${tz}时</td><td>${lunarYearLabel(lunar,p[0])}${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}</td><td>${gz}</td><td><button type="button" class="btn gold" onclick="confirmPillarDate('${dt}')">排盘</button></td></tr>`;
+      h+=`<tr><td>${fmtAstroDate(dt)} ${tz}时</td><td>${lunarYearLabel(lunar,p[0])}${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}</td><td>${gz}</td><td><button type="button" class="btn soft" onclick="confirmPillarDate('${dt}')">排盘</button></td></tr>`;
     });
     h+=`</tbody></table>`;
   }
@@ -987,7 +987,7 @@ function reviewDocOf(){
 /* 下载：Blob 加 a[download]，文件名带四柱以便多盘区分 */
 function exportReviewDoc(){
   const doc=reviewDocOf();
-  if(!doc){ alert('请先完成排盘，再导出复核档'); return; }
+  if(!doc){ showFormErr('请先完成排盘，再导出复核档'); return; }
   const si=doc['四柱'];
   const name='复核档-'+si['年柱']+si['月柱']+si['日柱']+si['时柱']+'.json';
   const blob=new Blob([JSON.stringify(doc,null,2)],{type:'application/json'});
@@ -1141,7 +1141,7 @@ function renderSavedPanel(){
   /* esc 由 bazi.html 后置脚本定义，此处防御性处理避免初始化时序问题 */
   const _esc = typeof esc==='function' ? esc : (s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'));
   if(!list.length){
-    host.innerHTML='<div class="sr"><div class="sc sc-info" style="border-bottom:none">暂无已存八字。在"公历"、"农历"或"四柱"模式下填写后，点"保存"即可记录。</div></div>';
+    host.innerHTML='<div class="sr"><div class="sc sc-info sc-end">暂无已存八字。在"公历"、"农历"或"四柱"模式下填写后，点"保存"即可记录。</div></div>';
     const tip=document.getElementById('savedTip'); if(tip) tip.textContent='';
     return;
   }
@@ -1467,10 +1467,12 @@ function baziMountAI(){
   try{ duan='\n'+htmlToText(duanShiMingJu(BZ)); }catch(e){}
   // 岁运引动（大运起运、用忌、吉凶、关键引动 + 当前流年）；标题行由渲染自带
   let yunDong='';
-  try{ const t=htmlToText(renderYunDong(BZ)); if(t) yunDong='\n'+t; }catch(e){}
+  let _ydA=null, _ydData=null;
+  try{ _ydA=getAnalysis(BZ); _ydData=baziYunDong(BZ,_ydA,baziDaYunSteps(BZ)); }catch(e){}
+  try{ const t=htmlToText(renderYunDong(BZ,_ydA,_ydData)); if(t) yunDong='\n'+t; }catch(e){}
   // 流年事件（当前所处大运十年）；标题行由渲染自带
   let yunEvent='';
-  try{ const t=htmlToText(renderYunEventFixed(BZ)); if(t) yunEvent='\n'+t; }catch(e){}
+  try{ const t=htmlToText(renderYunEventFixed(BZ,_ydA,_ydData)); if(t) yunEvent='\n'+t; }catch(e){}
   // 十神宫位（人生议题前）
   let ssPos='';
   try{ const t=htmlToText(renderShiShenPos(BZ)); if(t) ssPos='\n'+t; }catch(e){}

@@ -39,7 +39,8 @@ function sec(title, rows, heads, lblCol, cls){
   const body=rows.map(r=>{
     const tds=r.map((c,i)=>{ const v=(i===0&&c==='')? '': (c===''?'-':c); const isLbl=(lblCol===0&&i===0);
       /* 标签列（≤8字）不加句号；noperiod 列（古籍断语出处等）不加；长文标签列（古籍断语等）与非标签列内容列统一 addPeriods */
-      const vv=(isLbl&&(v||'').length<=8)? v : ((hd[i]&&hd[i].noperiod)? v : addPeriods(v));
+      let vv=(isLbl&&(v||'').length<=8)? v : ((hd[i]&&hd[i].noperiod)? v : addPeriods(v));
+      vv=String(vv==null?'':vv).replace(/\[\[BR\]\]\s*$/,'');
       return '<td'+((lblCol===0&&i===0)?' class="lbl"':'')+((hd[i]&&hd[i].nowrap)?' class="nowrap"':'')+'>'+escC(vv).replace(/\[\[BR\]\]/g,'<br>')+'</td>'; }).join('');
     return '<tr>'+tds+'</tr>';
   }).join('');
@@ -171,14 +172,16 @@ function T6(){
   let h='';
   const jobs=modelRows('career','职业方向与宜忌');
   if(jobs.length) h+=sec('6.1  职业方向与宜忌', jobs, ['宜忌',{t:'十神',nowrap:true},{t:'方向',nowrap:true},'依据'], 0, 'stab-cy');
+  const forms=modelRows('career','就业形态');
+  if(forms.length) h+=sec('6.2  就业形态', forms, ['形态','契合','判据'], 0, 'stab-cy');
   /* 财库不在此出条：财库定调归表1 本命基调财库栏，开合二说与土库辰戌二说归本命分析墓库速查行，此处不重复输出 */
   const inds=modelRows('career','五行行业对照');
-  if(inds.length) h+=sec('6.2  五行行业对照', inds, ['五行','宜忌','行业'], 0, 'stab-inds');
+  if(inds.length) h+=sec('6.3  五行行业对照', inds, ['五行','宜忌','行业'], 0, 'stab-inds');
   // 行业成败附加说明：补注文字在生成层组装，此处按段名直取
   const noteRows=modelRows('career','职业机遇补注');
   if(noteRows.length&&noteRows[0][0]) h+=note(noteRows[0][0]);
   const gjRows=modelRows('career','古籍断语');
-  if(gjRows.length) h+=sec('6.3  古籍断语', gjRows, ['断语',{t:'出处',noperiod:true}], 0, 'stab-a2');
+  if(gjRows.length) h+=sec('6.4  古籍断语', gjRows, ['断语',{t:'出处',noperiod:true}], 0, 'stab-a2');
   return h;
 }
 /* ---------- 7 名利层级（十行取自生成层终值） ---------- */
@@ -197,7 +200,7 @@ function sentBR(s){
     const before=str.slice(0,off);
     return (before.lastIndexOf('（')>before.lastIndexOf('）'))? m : m+'[[BR]]';
   });
-  return t.replace(/\[\[BR\]\][\s]*\[\[BR\]\]/g,'[[BR]]');
+  return t.replace(/\[\[BR\]\][\s]*\[\[BR\]\]/g,'[[BR]]').replace(/\[\[BR\]\]$/,'');
 }
 /* ---------- 事业 7 表总渲染 ---------- */
 function renderCareer7(card,BZ,A,eS,isMale){
@@ -270,12 +273,12 @@ function renderMarry7(card,BZ,A,eS,isMale){
   // 3 六亲与婚恋特征（行值取自生成层终值）
   const sixRows=modelRows('marry','六亲与婚恋特征');
   if(sixRows.length) h+=sec('3  六亲与婚恋特征', sixRows, ['六亲','状态与作用'], 0);
-  // 4 感情风险预警（三组行取自生成层终值）
-  const riskRows=modelRows('marry','感情风险预警');
+  // 4 婚缘宜忌（三组行取自生成层终值）
+  const riskRows=modelRows('marry','婚缘宜忌');
   if(riskRows.length){
     const groups=[]; let cur=null;
     riskRows.forEach(r=>{ const cat=r[0]||''; if(!cur||cur[0]!==cat){ cur=[cat,[]]; groups.push(cur); } cur[1].push([r[1]||'']); });
-    h+=secCat('4  感情风险预警', groups, ['分类','提示']);
+    h+=secCat('4  婚缘宜忌', groups, ['分类','提示']);
   }
   // 5.1 婚缘机遇与择偶方向（行值取自生成层终值）
   const zeRows=modelRows('marry','婚缘机遇与择偶方向');
@@ -430,7 +433,7 @@ function celebNoBirthWord(dyn){
 const CELEB_NO_BIRTH_TAIL='若你掌握其出生信息，可自行排盘输出。';
 /* 三库的在途装载：键到 Promise 的映射。
    同一库被重复请求时（打字触发联想一次、点检索再一次）共用同一次装载，
-   否则会挂出两份 script，先到的那两份里若恰是同一库的副本，计数被副本凑满而另一库仍未落地。 */
+   否则会挂出两份 script，先到的那两份里若恰是同一库的副本，计数被副本凑满而另一库仍未就绪。 */
 const _celebLibPending={};
 function _loadCelebLib(src, key){
   if(window[key]) return Promise.resolve();
@@ -445,7 +448,7 @@ function _loadCelebLib(src, key){
 }
 /* 查库前须确认三库俱在：任一库缺失即开查会漏人，生辰库缺失还会把可排盘者标成无生辰。
    三库合计十一兆、异步抵达，先到者先触发 onload；若按先到即回调，
-   首次检索会在另两库还没落地时开查，策展库里明明有的人被判成"名单未载"，
+   首次检索会在另两库还没就绪时开查，策展库里明明有的人被判成"名单未载"，
    且给出的相近人物只来自已到的那一库，看上去像库里真没这个人。
    故一律等齐三库（失败亦放行，交由查库结果如实报未载）再回调。 */
 function ensureCelebLibs(cb){
@@ -920,7 +923,7 @@ function buildLinkParams(){
 }
 function openLink(page){
   const BZ=window.BZ;
-  if(!BZ||!BZ.gans){ alert('请先完成排盘，再进行关联分析'); return; }
+  if(!BZ||!BZ.gans){ showFormErr('请先完成排盘，再进行关联分析'); return; }
   const p=buildLinkParams();
   window.location.href=page+'?'+p.toString();
 }
@@ -940,46 +943,55 @@ function go(){
   /* 核心解读四模块就地表格化。 */
   tableizeCore(BZ, err);
 }
-/* ---- 人生议题应期窗口（四卡共用）----
+/* ---- 人生议题应期（四卡共用）----
  * 议题卡其余各表讲命局里"有没有、长什么样"，本表答"什么时候应"。
- * 数据与岁运引动表、流年事件表同源同口径：evalGZ 对每步大运与流年给 lifeTrig 分项标引
- * （事业、婚姻、感情、健康、家庭、学业六类）与吉凶档，此处只按议题过滤聚合，不另设判法，
+ * 数据与岁运引动表、流年事件表同源同口径：结论表对每步大运、流年、流月给九域事件与吉凶档，
+ * 此处只按议题对应的域过滤聚合，不另设判法，
  * 免两处口径分叉。大运行只列该议题确有引动的十年，按行运先后排；近年应期给未来三年内
  * 确有引动的流年，历史盘（出生距今超过一百二十年）无"近年"可谈，不给流年行；
  * 近三个月应期以当下节气月顺推两月，逐月按同一口径标引，历史盘同不出此行。 */
 function yingQiBlock(topic, BZ, A){
   try{
-    const KEY = topic==='感情' ? ['婚姻','感情'] : [topic];
-    /* lifeTrig 原文带术语释义的内联标记（span.tip），表格单元要纯文本，先剥净再入表，
-       否则标记原样可见即代码泄漏 */
-    const plain = s => String(s==null?'':s).replace(/<[^>]*>/g,'');
-    const hasTrig = s => s && s.lifeTrig && s.lifeTrig.some(t=>KEY.some(k=>plain(t).indexOf(k+'：')===0));
-    if(typeof baziDaYunSteps!=='function' || typeof baziYunDong!=='function' || typeof evalGZ!=='function') return '';
+    /* 议题对应的事件域，域名为域表原名；一卡对应数域时句首冠域名，以别婚姻与感情、事业与财运 */
+    const KEYS = topic==='感情' ? ['婚姻','感情'] : (topic==='事业' ? ['事业','财运'] : [topic]);
+    const tagged = KEYS.length>1;
+    const evOf = s => (s.events||[]).filter(e=>KEYS.indexOf(e.d)>=0);
+    const evKey = e => e.d+'|'+e.text;
+    const hasTrig = s => s && evOf(s).length>0;
+    if(typeof baziDaYunSteps!=='function' || typeof baziYunDong!=='function' || typeof evalGZ!=='function' || typeof yunStructural!=='function') return '';
     const yd=baziYunDong(BZ, A||getAnalysis(BZ), baziDaYunSteps(BZ));
     if(!yd || !yd.steps || !yd.steps.length) return '';
-    const pick = s => (s.lifeTrig||[]).filter(t=>{const p=plain(t); return KEY.some(k=>p.indexOf(k+'：')===0);})
-      .map(t=>plain(t).replace(/^[^：]+：/,'')).join('；').replace(/[。；]+$/,'');
+    /* 每步取两条，带宫位、关系、神煞等实引之证者先出，其余按优先级；实引之证的判据与分项解读同取 yunStructural */
+    const pickEv = s => evOf(s).slice().sort((a,b)=>(yunStructural(b)?0:1)-(yunStructural(a)?0:1) || a.pri-b.pri).slice(0,2);
+    const txt = es => es.map(e=>(tagged?e.d+'：':'')+e.text).join('；').replace(/[。；]+$/,'');
+    const pick = s => txt(pickEv(s));
     const rows=yd.steps.filter(s=>!s.empty && hasTrig(s)).map(s=>{
-      const y2=(s.year&&BZ.birthYear>0)?(s.age+' 岁（约 '+s.year+'–'+(s.year+9)+' 年）'):(s.age!=null?(s.age+' 岁'):'');
+      const y2=(s.year&&BZ.birthYear>0)?(s.age+' 岁[[BR]]'+s.year+'–'+(s.year+9)+' 年'):(s.age!=null?(s.age+' 岁'):'');
       return [s.gz, y2, s.rating||'', pick(s)];
     });
     let near='', nearM='';
+    const _lineCell=es=>es.map(e=>(tagged?e.d+'：':'')+e.text+'。').join('');
     const cy=baziNowDate().getFullYear();
     if(BZ.birthYear>0 && (cy-BZ.birthYear+1)<=120){
       const hits=[], yTxt=new Map();
-      for(let i=0;i<3;i++){
+      const _ci=(typeof currentDyIndex==='function')?currentDyIndex(BZ):null;
+      const _base=(_ci!=null&&BZ.dys&&BZ.dys[_ci])?BZ.dys[_ci].getGanZhi():null;
+      /* 当月所行大运的引动句：月级断语若与所行大运原句全同，属复述十年主题，不再于月行重出 */
+      const _curDyStep=yd.steps.filter(s=>!s.empty&&s.year&&s.year<=cy&&s.year+9>=cy)[0];
+      const _dSet=_curDyStep?new Set(pickEv(_curDyStep).map(evKey)):null;
+      for(let i=0;i<4;i++){
         const y=cy+i;
         try{
           const gz=liunianGZ(y);
-          const ev=evalGZ(BZ, A, {gz, gan:gz[0], zhi:gz[1], age:y-BZ.birthYear+1, year:y, kind:'流年'});
-          if(hasTrig(ev)){ const t=pick(ev); hits.push(y+' 年（'+gz+'）'+t); yTxt.set(y, new Set(t.split('；'))); }
+          const ev=evalGZ(BZ, A, {gz, gan:gz[0], zhi:gz[1], age:y-BZ.birthYear+1, year:y, kind:'流年'}, _base||null);
+          if(hasTrig(ev)){ const es=pickEv(ev).filter(e=>!(_dSet&&_dSet.has(evKey(e)))); if(es.length){ hits.push([y+' 年', gz, _lineCell(es)]); yTxt.set(y, new Set(es.map(evKey))); } }
         }catch(e){}
       }
-      near = hits.length ? note('近年应期：'+hits.join('；')+'。') : note('近年无'+(topic==='感情'?'婚恋':topic)+'方面的显著引动。');
+      near = hits.length ? sec('近年应期', hits, [{t:'年份',noperiod:true},{t:'干支',noperiod:true},'应期'], 0, 'stab-yq') : note('近年无'+(topic==='感情'?'婚恋':topic)+'方面的显著引动。');
       /* 近三个月应期：当下节气月与随后两月（月柱在六十甲子中连排，顺推一位、两位即得），
          逐月按流年同一口径 evalGZ 标引、按本卡 KEY 过滤，不另立判法；月柱起于立春，
          子丑两月仍属上一干支年，故按寅首月序推各月所属流年与虚岁；月级引动逐句与
-         所含流年之近年行比对，同文之句不重述，免同一引动于两行并出 */
+         所含流年之近年行、所行大运之引动行比对，同文之句不重述，免同一引动于两行并出 */
       try{
         const tn=baziNowDate(), Y=tn.getFullYear();
         const ec=Solar.fromYmd(Y, tn.getMonth()+1, tn.getDate()).getLunar().getEightChar();
@@ -991,20 +1003,21 @@ function yingQiBlock(topic, BZ, A){
           for(let j=0;j<3;j++){
             try{
               const gz=gzAtIndex(k0+j), yy=yStart+Math.floor((p0+j)/12);
-              const ev=evalGZ(BZ, A, {gz, gan:gz[0], zhi:gz[1], age:yy-BZ.birthYear+1, year:yy, kind:'流月'});
+              /* 流月只并当年流年干支算翻转，不寄大运 */
+              const ev=evalGZ(BZ, A, {gz, gan:gz[0], zhi:gz[1], age:yy-BZ.birthYear+1, year:yy, kind:'流月'}, null, liunianGZ(yy));
               if(!hasTrig(ev)) continue;
               const ySet=yTxt.get(yy);
-              const t=pick(ev).split('；').filter(s=>!(ySet&&ySet.has(s))).join('；');
-              if(t) hitsM.push(gz[1]+'月（'+gz+'）'+t);
+              const es=pickEv(ev).filter(e=>!(ySet&&ySet.has(evKey(e)))&&!(_dSet&&_dSet.has(evKey(e))));
+              if(es.length) hitsM.push([gz[1]+'月', gz, _lineCell(es)]);
             }catch(e){}
           }
-          nearM = hitsM.length ? note('近三个月应期：'+hitsM.join('；')+'。') : note('近三个月无'+(topic==='感情'?'婚恋':topic)+'方面的显著引动。');
+          nearM = hitsM.length ? sec('近三个月应期', hitsM, [{t:'月份',noperiod:true},{t:'干支',noperiod:true},'应期'], 0, 'stab-yq') : note('近三个月无'+(topic==='感情'?'婚恋':topic)+'方面的显著引动。');
         }
       }catch(e){}
     }
     /* 行运与吉凶两列是标签与档位、非完整句，过 noperiod 免加句号；引动列为论述句照常加句号 */
-    let h= rows.length ? sec('应期窗口', rows, ['大运',{t:'行运',noperiod:true},{t:'吉凶',noperiod:true},(topic==='感情'?'婚恋':topic)+'引动'], 0)
-      : '<div class="sub-h">应期窗口</div>'+note((topic==='感情'?'婚恋':topic)+'在大运层面无明显引动，以原局之气平稳推之。');
+    let h= rows.length ? sec('应期', rows, ['大运',{t:'行运',noperiod:true},{t:'吉凶',noperiod:true},(topic==='感情'?'婚恋':topic)+'引动'], 0)
+      : '<div class="sub-h">应期</div>'+note((topic==='感情'?'婚恋':topic)+'在大运层面无明显引动，以原局之气平稳推之。');
     h+=near;
     h+=nearM;
     return h;
@@ -1040,7 +1053,7 @@ function tableizeCore(BZ, err){
     let html='';
     try{ html=mod[1](cardTxt, BZ, A, eS, isMale); }
     catch(e2){ console.error('[人生议题]', e2); html='<div class="subnote">本模块暂不可用。</div>'; }
-    /* 应期窗口：四卡统一收尾，按卡名取议题标引（数据与岁运引动同源，见 yingQiBlock 头注） */
+    /* 应期：四卡统一收尾，按卡名取议题标引（数据与岁运引动同源，见 yingQiBlock 头注） */
     const tp=YQ_TOPIC[name];
     if(tp){ try{ html+=yingQiBlock(tp, BZ, A); }catch(e2){} }
     // 内部折叠块与其他 zr-mod（干支关系、量化四柱等）同机制：默认闭合，带 id 供折叠状态持久化
